@@ -55,6 +55,10 @@ async def run_health_sweep() -> dict[str, Any]:
     """Probe every configured endpoint once. Returns a summary."""
     registry.refresh_configured_status()
     targets = [e for e in registry.all_endpoints() if e.status != STATUS_UNCONFIGURED]
+    # Keyless public endpoints have a tiny shared per-IP allowance. Probing them
+    # on a timer spends the same quota real users need, so trust live traffic to
+    # report their health instead.
+    targets = [e for e in targets if not registry.providers[e.provider].keyless]
     if not targets:
         log.info("health sweep skipped: no configured providers")
         return {"checked": 0, "healthy": 0, "skipped": "no configured providers"}

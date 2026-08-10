@@ -56,8 +56,19 @@ class KeyPool:
         return creds[offset:] + creds[:offset]
 
     # -- lookups ----------------------------------------------------------
+    def _is_keyless(self, provider: str) -> bool:
+        """True for public endpoints that need no credential at all."""
+        from .registry import registry
+
+        p = registry.providers.get(provider)
+        return bool(p and p.keyless)
+
     def shared_credentials(self, provider: str) -> list[Credential]:
         settings = get_settings()
+        # A keyless provider is always usable — hand back a placeholder
+        # credential so the rest of the pipeline needs no special casing.
+        if self._is_keyless(provider):
+            return [Credential(provider=provider, api_key="", source="keyless", ref="keyless")]
         keys = settings.keys_for(provider)
         extra: dict[str, Any] = {}
         if provider == "cloudflare" and settings.cloudflare_account_id:
@@ -108,8 +119,11 @@ class KeyPool:
         return bool(self.candidates(provider, user_id))
 
     def configured_providers(self, user_id: str | None) -> set[str]:
+        from .registry import registry
+
         settings = get_settings()
         out = {p for p in settings.shared_keys if settings.keys_for(p)}
+        out |= {name for name, p in registry.providers.items() if p.keyless}
         if user_id:
             rows = db.query(
                 "SELECT DISTINCT provider FROM byok_keys WHERE user_id = ? AND disabled = 0",

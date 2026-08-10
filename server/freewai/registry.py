@@ -45,6 +45,8 @@ class Provider:
     free_tier: str = ""
     tos_note: str = ""
     shared_ok: bool = False
+    keyless: bool = False  # public endpoint that needs no credential at all
+    chat_path: str = "/chat/completions"
     speed_score: float = 0.7
     requires: list[str] = field(default_factory=list)
     discovery: str | None = None
@@ -64,6 +66,8 @@ class Provider:
             free_tier=raw.get("free_tier", ""),
             tos_note=raw.get("tos_note", ""),
             shared_ok=bool(raw.get("shared_ok", False)),
+            keyless=bool(raw.get("keyless", False)),
+            chat_path=raw.get("chat_path", "/chat/completions"),
             speed_score=float(raw.get("speed_score", 0.7)),
             requires=list(raw.get("requires", [])),
             discovery=raw.get("discovery"),
@@ -330,6 +334,8 @@ class Registry:
         """Mark endpoints without any usable key as `unconfigured`."""
         settings = get_settings()
         available = {p for p in settings.shared_keys if settings.keys_for(p)}
+        # Keyless providers need no credential, so they are always available.
+        available |= {name for name, p in self.providers.items() if p.keyless}
         if extra_providers:
             available |= extra_providers
         with self._lock:

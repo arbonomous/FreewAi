@@ -161,7 +161,35 @@ def test_degraded_endpoints_are_penalized():
     assert score_endpoint(ep) < healthy_score
 
 
+def test_keyless_provider_needs_no_credentials(monkeypatch):
+    """A provider marked `keyless` is usable with no key configured at all.
+
+    The catalog ships no keyless provider today (every known free endpoint
+    requires a signup), so this synthesises one to lock the behaviour in for
+    whenever a genuinely open endpoint appears.
+    """
+    from freewai.config import get_settings
+    from freewai.keypool import key_pool
+
+    for provider in ("GROQ", "CEREBRAS"):
+        monkeypatch.delenv(f"FREEWAI_KEY_{provider}", raising=False)
+    get_settings.cache_clear()
+
+    provider = registry.providers["groq"]
+    monkeypatch.setattr(provider, "keyless", True)
+    registry.refresh_configured_status()
+
+    assert "groq" in key_pool.configured_providers(None)
+    creds = key_pool.candidates("groq", None)
+    assert creds and creds[0].source == "keyless"
+
+    endpoints = select_endpoints(make_req(model="auto"), user_id=None)
+    assert endpoints, "a keyless provider should be routable without credentials"
+    assert all(e.provider == "groq" for e in endpoints)
+
+
 def test_no_credentials_gives_actionable_message(monkeypatch):
+    """Excluding the keyless provider too should produce a helpful error."""
     from freewai.config import get_settings
 
     for provider in ("GROQ", "CEREBRAS"):

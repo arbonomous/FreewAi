@@ -165,16 +165,44 @@ def select_endpoints(
         usable.append(ep)
 
     if not usable:
-        raise NoRouteError(_explain_no_route(candidates, caps, available_providers, min_ctx))
+        raise NoRouteError(
+            _explain_no_route(candidates, caps, available_providers, min_ctx, allow, deny)
+        )
 
     usable.sort(key=lambda e: score_endpoint(e, prefer), reverse=True)
     return usable[:limit]
 
 
 def _explain_no_route(
-    candidates: list[Endpoint], caps: list[str], available: set[str], min_ctx: int
+    candidates: list[Endpoint],
+    caps: list[str],
+    available: set[str],
+    min_ctx: int,
+    allow: set[str] | None = None,
+    deny: set[str] | None = None,
 ) -> str:
     """A specific, actionable message beats a generic 503."""
+    allow = allow or set()
+    deny = deny or set()
+
+    # Providers the caller's own filters left on the table.
+    permitted = {
+        p
+        for p in available
+        if (not allow or p.lower() in allow) and p.lower() not in deny
+    }
+    if not permitted:
+        if deny or allow:
+            return (
+                "Every provider that could serve this request was excluded by "
+                "freewai_providers/freewai_exclude. Relax the filter, or add a key "
+                "for a provider you do allow."
+            )
+        return (
+            "No provider credentials are configured. Add a free provider key in the "
+            "dashboard (BYOK) or set FREEWAI_KEY_* on the server. "
+            "See /docs for the list of free providers."
+        )
     if not available:
         return (
             "No provider credentials are configured. Add a free provider key in the "

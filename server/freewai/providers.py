@@ -65,6 +65,8 @@ class BaseAdapter:
 
     def auth_headers(self, cred: Credential) -> dict[str, str]:
         headers = {"Content-Type": "application/json", **self.provider.extra_headers}
+        if self.provider.auth == "none" or not cred.api_key:
+            return headers
         if self.provider.auth == "bearer":
             headers["Authorization"] = f"Bearer {cred.api_key}"
         elif self.provider.auth == "x-api-key":
@@ -99,7 +101,7 @@ class OpenAIAdapter(BaseAdapter):
     name = "openai"
 
     def chat_url(self, cred: Credential) -> str:
-        return f"{self.base_url(cred)}/chat/completions"
+        return f"{self.base_url(cred)}{self.provider.chat_path}"
 
     def build_request(
         self, endpoint: Endpoint, payload: dict[str, Any], cred: Credential, stream: bool
@@ -187,6 +189,13 @@ def _classify(status: int, body: str) -> ProviderError:
     snippet = body[:300]
     if status == 429:
         return ProviderError(f"rate limited: {snippet}", status=429, retryable=True)
+    if status == 402:
+        # Some free endpoints (Pollinations' anonymous tier) return 402 for what
+        # is really per-IP throttling, not a billing problem. Treat it as a rate
+        # limit so the endpoint is parked briefly instead of marked broken.
+        return ProviderError(
+            f"free quota exhausted or throttled: {snippet}", status=429, retryable=True
+        )
     if status in (401, 403):
         return ProviderError(f"auth rejected: {snippet}", status=status, retryable=True)
     if status == 404:
