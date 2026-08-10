@@ -1,0 +1,1 @@
+Create a free-to-use LLM inference gateway aimed at students, indie developers, and people with no money. FreewAI aggregates every currently available free / free-tier LLM API endpoint, normalizes them behind a single OpenAI-compatible API, handles intelligent routing + automatic failover, and lets developers start building immediately with zero cost.

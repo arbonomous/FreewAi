@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models — FreewAI</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="/">Freew<span>AI</span></a>
+    <div class="links">
+      <a href="/models" class="active">Models</a>
+      <a href="/docs">Docs</a>
+      <a href="/dashboard">Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+  <section>
+    <h2>Model catalog</h2>
+    <p class="sub" id="summary">Loading…</p>
+
+    <div class="toolbar">
+      <input id="q" placeholder="Search models…">
+      <select id="f-provider"><option value="">All providers</option></select>
+      <select id="f-cap">
+        <option value="">Any capability</option>
+        <option value="vision">Vision</option>
+        <option value="tools">Tool calling</option>
+        <option value="json">JSON mode</option>
+        <option value="code">Code</option>
+        <option value="reasoning">Reasoning</option>
+      </select>
+      <select id="f-status">
+        <option value="">Any status</option>
+        <option value="healthy">Healthy</option>
+        <option value="degraded">Degraded</option>
+        <option value="down">Down</option>
+        <option value="unconfigured">Unconfigured</option>
+      </select>
+    </div>
+
+    <div class="card scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Model ID</th><th>Provider</th><th>Context</th>
+            <th>Capabilities</th><th>Status</th><th>Latency</th>
+          </tr>
+        </thead>
+        <tbody id="rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:12px">
+      Use the full <code>provider/model</code> id for an exact model, the shorter family name
+      (e.g. <code>llama-3.3-70b</code>) to let FreewAI pick whichever provider is healthiest,
+      or an <code>auto</code> alias to route by intent.
+      <strong>Unconfigured</strong> means no API key is available for that provider yet —
+      add one in the <a href="/dashboard">dashboard</a>.
+    </p>
+  </section>
+
+  <footer>
+    <div class="spread">
+      <div>FreewAI — free forever, MIT licensed.</div>
+      <div><a href="/docs">Docs</a> · <a href="/dashboard">Dashboard</a></div>
+    </div>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+<script>
+let MODELS = [];
+
+function render() {
+  const q = document.getElementById('q').value.toLowerCase().trim();
+  const fp = document.getElementById('f-provider').value;
+  const fc = document.getElementById('f-cap').value;
+  const fs = document.getElementById('f-status').value;
+
+  const rows = MODELS.filter((m) => {
+    if (q && !m.id.toLowerCase().includes(q) && !(m.display_name || '').toLowerCase().includes(q)) return false;
+    if (fp && m.provider !== fp) return false;
+    if (fc && !(m.capabilities || []).includes(fc)) return false;
+    if (fs && m.status !== fs) return false;
+    return true;
+  });
+
+  document.getElementById('rows').innerHTML = rows.length ? rows.map((m) => `
+    <tr>
+      <td class="mono">${FW.escape(m.id)}<br><span class="muted" style="font-size:11.5px">${FW.escape(m.display_name || '')}</span></td>
+      <td>${FW.escape(m.provider_label || m.provider)}</td>
+      <td>${FW.fmtCtx(m.context_length)}</td>
+      <td>${(m.capabilities || []).map((c) => `<span class="cap">${FW.escape(c)}</span>`).join('')}</td>
+      <td>${FW.badge(m.status)}</td>
+      <td class="muted">${m.latency_ms ? m.latency_ms + 'ms' : '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="6" class="muted">No models match those filters.</td></tr>';
+
+  document.getElementById('summary').textContent =
+    `${rows.length} of ${MODELS.length} endpoints shown. Everything here is free to call.`;
+}
+
+(async () => {
+  try {
+    const data = await FW.api('/v1/models');
+    MODELS = data.data.filter((m) => m.freewai?.type !== 'alias').map((m) => m.freewai);
+    const providers = [...new Set(MODELS.map((m) => m.provider))].sort();
+    document.getElementById('f-provider').innerHTML =
+      '<option value="">All providers</option>' +
+      providers.map((p) => `<option value="${FW.escape(p)}">${FW.escape(p)}</option>`).join('');
+    ['q', 'f-provider', 'f-cap', 'f-status'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', render);
+    });
+    render();
+  } catch (e) {
+    document.getElementById('rows').innerHTML =
+      `<tr><td colspan="6" class="muted">Could not load models: ${FW.escape(e.message)}</td></tr>`;
+  }
+})();
+</script>
+</body>
+</html>

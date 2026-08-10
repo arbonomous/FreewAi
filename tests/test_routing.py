@@ -1,0 +1,180 @@
+"""Registry, scoring, and endpoint-selection behaviour."""
+
+from __future__ import annotations
+
+import pytest
+
+from freewai.registry import STATUS_DEGRADED, STATUS_HEALTHY, registry
+from freewai.router import NoRouteError, score_endpoint, select_endpoints
+from freewai.schemas import ChatCompletionRequest
+
+
+def make_req(**kwargs) -> ChatCompletionRequest:
+    kwargs.setdefault("messages", [{"role": "user", "content": "hi"}])
+    return ChatCompletionRequest.model_validate(kwargs)
+
+
+def test_catalog_loads():
+    assert len(registry.all_endpoints()) >= 25
+    assert "groq" in registry.providers
+    assert registry.get("groq/llama-3.3-70b-versatile") is not None
+
+
+def test_resolve_exact_family_and_substring():
+    assert [e.id for e in registry.resolve("groq/llama-3.1-8b-instant")] == [
+        "groq/llama-3.1-8b-instant"
+    ]
+
+    family = registry.resolve("llama-3.3-70b")
+    assert len(family) > 1
+    assert {e.provider for e in family} >= {"groq", "cerebras"}
+
+    assert any("gpt-oss" in e.model_id for e in registry.resolve("gpt-oss"))
+
+
+def test_selection_only_returns_configured_providers():
+    # conftest configures groq + cerebras only.
+    picked = select_endpoints(make_req(model="auto"), user_id=None, limit=20)
+    assert picked
+    assert {e.provider for e in picked} <= {"groq", "cerebras"}
+
+
+def test_unknown_model_is_404():
+    with pytest.raises(NoRouteError) as exc:
+        select_endpoints(make_req(model="totally-made-up-model-xyz"), user_id=None)
+    assert exc.value.status == 404
+
+
+def test_vision_requests_filter_to_vision_models():
+    req = make_req(
+        model="auto",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "what is this"},
+                    {"type": "image_url", "image_url": {"url": "https://x/y.png"}},
+                ],
+            }
+        ],
+    )
+    assert req.needs_vision is True
+    for ep in select_endpoints(req, user_id=None, limit=10):
+        assert ep.has_cap("vision")
+
+
+def test_tool_requests_filter_to_tool_models():
+    req = make_req(
+        model="auto",
+        tools=[{"type": "function", "function": {"name": "f", "parameters": {}}}],
+    )
+    assert req.needs_tools is True
+    for ep in select_endpoints(req, user_id=None, limit=10):
+        assert ep.has_cap("tools")
+
+
+def test_alias_auto_vision_requires_vision_even_without_images():
+    picked = select_endpoints(make_req(model="auto:vision"), user_id=None, limit=10)
+    assert picked
+    assert all(e.has_cap("vision") for e in picked)
+
+
+def test_alias_auto_long_prefers_biggest_context():
+    picked = select_endpoints(make_req(model="auto:long"), user_id=None, limit=5)
+    assert picked[0].ctx >= picked[-1].ctx
+
+
+def test_provider_allow_and_deny_lists():
+    only_groq = select_endpoints(
+        make_req(model="auto", freewai_providers=["groq"]), user_id=None, limit=20
+    )
+    assert {e.provider for e in only_groq} == {"groq"}
+
+    no_groq = select_endpoints(
+        make_req(model="auto", freewai_exclude=["groq"]), user_id=None, limit=20
+    )
+    assert "groq" not in {e.provider for e in no_groq}
+
+
+def test_min_context_filter():
+    picked = select_endpoints(
+        make_req(model="auto", freewai_min_context=100000), user_id=None, limit=20
+    )
+    assert picked
+    assert all(e.ctx >= 100000 for e in picked)
+
+
+def test_cooldown_removes_endpoint_from_routing():
+    target = "groq/llama-3.3-70b-versatile"
+    before = {e.id for e in select_endpoints(make_req(model="llama-3.3-70b"), None, limit=20)}
+    assert target in before
+
+    registry.mark_rate_limited(target, retry_after=300)
+    after = {e.id for e in select_endpoints(make_req(model="llama-3.3-70b"), None, limit=20)}
+    assert target not in after
+
+
+def test_three_failures_marks_endpoint_down_with_backoff():
+    ep_id = "groq/llama-3.1-8b-instant"
+    for _ in range(3):
+        registry.record_result(ep_id, ok=False, latency_ms=None, error="boom")
+    ep = registry.get(ep_id)
+    assert ep.status == "down"
+    assert ep.cooldown_until > 0
+    assert ep.is_available() is False
+
+
+def test_success_clears_failure_state():
+    ep_id = "groq/qwen/qwen3-32b"
+    registry.record_result(ep_id, ok=False, latency_ms=None, error="boom")
+    registry.record_result(ep_id, ok=True, latency_ms=120)
+    ep = registry.get(ep_id)
+    assert ep.status == STATUS_HEALTHY
+    assert ep.consecutive_failures == 0
+    assert ep.latency_ms == 120
+
+
+def test_latency_uses_ewma_not_last_value():
+    ep_id = "cerebras/llama-3.3-70b"
+    registry.record_result(ep_id, ok=True, latency_ms=100)
+    registry.record_result(ep_id, ok=True, latency_ms=1100)
+    ep = registry.get(ep_id)
+    # 0.7*100 + 0.3*1100 = 400 — a single slow call does not dominate.
+    assert ep.latency_ms == 400
+
+
+def test_faster_endpoint_scores_higher_all_else_equal():
+    fast = registry.get("groq/llama-3.3-70b-versatile")
+    slow = registry.get("cerebras/llama-3.3-70b")
+    fast.status = slow.status = STATUS_HEALTHY
+    fast.quality = slow.quality = 0.8
+    fast.latency_ms, slow.latency_ms = 200, 5000
+    assert score_endpoint(fast) > score_endpoint(slow)
+
+
+def test_degraded_endpoints_are_penalized():
+    ep = registry.get("groq/openai/gpt-oss-120b")
+    ep.status = STATUS_HEALTHY
+    ep.latency_ms = 300
+    healthy_score = score_endpoint(ep)
+    ep.status = STATUS_DEGRADED
+    assert score_endpoint(ep) < healthy_score
+
+
+def test_no_credentials_gives_actionable_message(monkeypatch):
+    from freewai.config import get_settings
+
+    for provider in ("GROQ", "CEREBRAS"):
+        monkeypatch.delenv(f"FREEWAI_KEY_{provider}", raising=False)
+    get_settings.cache_clear()
+    registry.refresh_configured_status()
+
+    with pytest.raises(NoRouteError) as exc:
+        select_endpoints(make_req(model="auto"), user_id=None)
+    assert "no provider credentials" in exc.value.message.lower()
+
+
+def test_prompt_token_estimate_scales_with_length():
+    short = make_req(messages=[{"role": "user", "content": "hi"}])
+    long = make_req(messages=[{"role": "user", "content": "x" * 40000}])
+    assert long.approx_prompt_tokens() > short.approx_prompt_tokens() * 100

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — FreewAI</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="/">Freew<span>AI</span></a>
+    <div class="links">
+      <a href="/models">Models</a>
+      <a href="/docs">Docs</a>
+      <a href="/dashboard" class="active">Dashboard</a>
+      <button class="btn sm hidden" id="logout">Sign out</button>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap narrow">
+
+  <!-- ============ AUTH ============ -->
+  <section id="auth-view">
+    <h2 id="auth-title">Get your free API key</h2>
+    <p class="sub">Email and password only. No credit card, no verification email, no upsell.</p>
+    <div class="card">
+      <div id="auth-msg" class="hidden"></div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Password (8+ characters)</label>
+        <input id="password" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btn-signup">Create account</button>
+        <button class="btn" id="btn-login">Sign in</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ NEW KEY ============ -->
+  <section id="newkey-view" class="hidden">
+    <h2>Your API key</h2>
+    <p class="sub">Copy it now — for security we only store a hash, so it can't be shown again.</p>
+    <div class="card">
+      <div class="keybox" id="newkey-value"></div>
+      <div class="row">
+        <button class="btn primary" id="btn-copy-key">Copy key</button>
+        <button class="btn" id="btn-continue">Continue to dashboard</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div id="dash-view" class="hidden">
+
+    <section>
+      <div class="spread">
+        <div>
+          <h2>Dashboard</h2>
+          <p class="sub" id="who"></p>
+        </div>
+        <button class="btn sm" id="btn-refresh-catalog">Refresh model catalog</button>
+      </div>
+      <div id="dash-msg" class="hidden"></div>
+      <div class="grid c4">
+        <div class="card stat"><div class="n" id="u-day">0</div><div class="l">Requests today</div></div>
+        <div class="card stat"><div class="n" id="u-month">0</div><div class="l">This month</div></div>
+        <div class="card stat"><div class="n" id="u-latency">—</div><div class="l">Avg latency</div></div>
+        <div class="card stat"><div class="n" id="u-success">—</div><div class="l">Success rate</div></div>
+      </div>
+      <p class="muted" style="margin-top:10px;font-size:13px" id="limits-line"></p>
+    </section>
+
+    <section>
+      <h2>API keys</h2>
+      <p class="sub">Use these as the <code>api_key</code> in any OpenAI client.</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:14px">
+          <input id="keyname" placeholder="Key name (e.g. my-side-project)">
+          <button class="btn primary" id="btn-newkey">Create key</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Name</th><th>Key</th><th>Daily limit</th><th>Last used</th><th></th></tr></thead>
+            <tbody id="keys-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Bring your own keys (BYOK)</h2>
+      <p class="sub">
+        Add your own free provider keys to unlock their full quota. Keys are encrypted at rest
+        and only ever used for your own requests.
+      </p>
+      <div class="card">
+        <div id="byok-msg" class="hidden"></div>
+        <div class="row" style="margin-bottom:8px">
+          <div style="flex:1.2">
+            <label for="byok-provider">Provider</label>
+            <select id="byok-provider"></select>
+          </div>
+          <div style="flex:2">
+            <label for="byok-key">API key</label>
+            <input id="byok-key" type="password" placeholder="paste your provider key">
+          </div>
+          <button class="btn primary" id="btn-byok">Add</button>
+        </div>
+        <div id="byok-extra" class="row hidden" style="margin-bottom:8px"></div>
+        <p class="muted" id="byok-hint" style="font-size:13px;margin:4px 0 14px"></p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Provider</th><th>Key</th><th>Added</th><th></th></tr></thead>
+            <tbody id="byok-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Recent requests</h2>
+      <p class="sub">Metadata only — we never log prompts or completions.</p>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>When</th><th>Asked for</th><th>Served by</th><th>Status</th><th>Latency</th><th>Tries</th></tr></thead>
+          <tbody id="usage-rows"><tr><td colspan="6" class="muted">No requests yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="spread">
+      <div>FreewAI — free forever, MIT licensed.</div>
+      <div><a href="/docs">Docs</a> · <a href="/models">Models</a></div>
+    </div>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+<script>
+const el = (id) => document.getElementById(id);
+let PROVIDERS = [];
+
+function show(view) {
+  ['auth-view', 'newkey-view', 'dash-view'].forEach((v) => el(v).classList.add('hidden'));
+  el(view).classList.remove('hidden');
+  el('logout').classList.toggle('hidden', view === 'auth-view');
+}
+
+// ---------------- auth ----------------
+async function doAuth(path) {
+  const email = el('email').value.trim();
+  const password = el('password').value;
+  FW.notice(el('auth-msg'), '');
+  try {
+    const data = await FW.api(path, { method: 'POST', body: JSON.stringify({ email, password }) });
+    FW.token = data.token;
+    if (data.api_key) {
+      el('newkey-value').textContent = data.api_key;
+      show('newkey-view');
+    } else {
+      await loadDashboard();
+    }
+  } catch (e) {
+    FW.notice(el('auth-msg'), e.message);
+  }
+}
+
+el('btn-signup').onclick = () => doAuth('/api/auth/signup');
+el('btn-login').onclick = () => doAuth('/api/auth/login');
+el('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth('/api/auth/login'); });
+el('logout').onclick = () => { FW.token = ''; show('auth-view'); };
+el('btn-copy-key').onclick = (e) => FW.copy(el('newkey-value').textContent, e.target);
+el('btn-continue').onclick = () => loadDashboard();
+
+// ---------------- dashboard ----------------
+async function loadDashboard() {
+  let me;
+  try {
+    me = await FW.api('/api/me');
+  } catch (e) {
+    FW.token = '';
+    show('auth-view');
+    return;
+  }
+  show('dash-view');
+
+  el('who').textContent = `Signed in as ${me.user.email || me.user.github_login || me.user.id}`;
+  el('u-day').textContent = me.usage.day;
+  el('u-month').textContent = me.usage.month;
+  el('u-latency').textContent = me.stats.avg_latency_ms ? `${me.stats.avg_latency_ms}ms` : '—';
+  el('u-success').textContent = me.stats.success_rate !== null && me.stats.success_rate !== undefined
+    ? `${Math.round(me.stats.success_rate * 100)}%` : '—';
+  el('limits-line').textContent =
+    `Free limits: ${me.limits.daily} requests/day · ${me.limits.monthly}/month · ${me.limits.rpm}/minute. ` +
+    `Providers currently usable by you: ${me.configured_providers.length ? me.configured_providers.join(', ') : 'none — add a BYOK key below'}.`;
+
+  el('keys-rows').innerHTML = me.api_keys.length ? me.api_keys.map((k) => `
+    <tr style="${k.revoked ? 'opacity:.45' : ''}">
+      <td>${FW.escape(k.name)}</td>
+      <td class="mono">${FW.escape(k.key_prefix)}…</td>
+      <td>${k.daily_limit}/day</td>
+      <td class="muted">${FW.fmtTime(k.last_used_at)}</td>
+      <td class="right">${k.revoked ? '<span class="muted">revoked</span>'
+        : `<button class="btn sm danger" data-revoke="${FW.escape(k.id)}">Revoke</button>`}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted">No keys yet.</td></tr>';
+
+  el('byok-rows').innerHTML = me.byok_keys.length ? me.byok_keys.map((b) => `
+    <tr>
+      <td><strong>${FW.escape(b.provider)}</strong> <span class="muted">${FW.escape(b.label)}</span></td>
+      <td class="mono">${FW.escape(b.hint)}</td>
+      <td class="muted">${FW.fmtTime(b.created_at)}</td>
+      <td class="right"><button class="btn sm danger" data-delbyok="${FW.escape(b.id)}">Remove</button></td>
+    </tr>`).join('') : '<tr><td colspan="4" class="muted">No provider keys yet. Add one to start routing.</td></tr>';
+
+  document.querySelectorAll('[data-revoke]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm('Revoke this key? Apps using it will stop working.')) return;
+      await FW.api(`/api/keys/${b.dataset.revoke}`, { method: 'DELETE' });
+      loadDashboard();
+    };
+  });
+  document.querySelectorAll('[data-delbyok]').forEach((b) => {
+    b.onclick = async () => {
+      await FW.api(`/api/byok/${b.dataset.delbyok}`, { method: 'DELETE' });
+      loadDashboard();
+    };
+  });
+
+  loadUsage();
+}
+
+async function loadUsage() {
+  try {
+    const { data } = await FW.api('/api/usage');
+    el('usage-rows').innerHTML = data.length ? data.map((r) => `
+      <tr>
+        <td class="muted">${FW.fmtTime(r.ts)}</td>
+        <td class="mono">${FW.escape(r.requested_model)}</td>
+        <td class="mono">${FW.escape(r.served_model || '—')}</td>
+        <td>${r.status < 400 ? '<span class="badge healthy">ok</span>'
+             : `<span class="badge down">${r.status}</span>`}</td>
+        <td>${r.latency_ms ? r.latency_ms + 'ms' : '—'}</td>
+        <td>${r.attempts}</td>
+      </tr>`).join('') : '<tr><td colspan="6" class="muted">No requests yet.</td></tr>';
+  } catch (_) { /* non-fatal */ }
+}
+
+el('btn-newkey').onclick = async () => {
+  try {
+    const data = await FW.api('/api/keys', {
+      method: 'POST',
+      body: JSON.stringify({ name: el('keyname').value.trim() || 'default' }),
+    });
+    el('newkey-value').textContent = data.key;
+    el('keyname').value = '';
+    show('newkey-view');
+  } catch (e) { FW.notice(el('dash-msg'), e.message); }
+};
+
+el('btn-refresh-catalog').onclick = async (e) => {
+  e.target.disabled = true;
+  e.target.textContent = 'Refreshing…';
+  try {
+    const r = await FW.api('/api/admin/refresh', { method: 'POST' });
+    FW.notice(el('dash-msg'),
+      `Discovery found ${r.discovery.seen} models (${r.discovery.new} new). ` +
+      `Health check: ${r.health.healthy}/${r.health.checked} endpoints healthy.`, 'ok');
+  } catch (err) { FW.notice(el('dash-msg'), err.message); }
+  e.target.disabled = false;
+  e.target.textContent = 'Refresh model catalog';
+};
+
+// ---------------- BYOK ----------------
+function renderByokForm() {
+  const p = PROVIDERS.find((x) => x.name === el('byok-provider').value);
+  const extra = el('byok-extra');
+  extra.innerHTML = '';
+  const needs = (p?.byok_fields || []).filter((f) => f !== 'api_key');
+  extra.classList.toggle('hidden', needs.length === 0);
+  needs.forEach((f) => {
+    const div = document.createElement('div');
+    div.innerHTML = `<label for="x-${f}">${f}</label><input id="x-${f}" placeholder="${f}">`;
+    extra.appendChild(div);
+  });
+  el('byok-hint').innerHTML = p
+    ? `${FW.escape(p.free_tier)} <a href="${FW.escape(p.signup_url)}" target="_blank" rel="noopener">Get a free ${FW.escape(p.label)} key →</a>`
+    : '';
+}
+
+el('btn-byok').onclick = async () => {
+  const provider = el('byok-provider').value;
+  const body = { provider, api_key: el('byok-key').value.trim() };
+  el('byok-extra').querySelectorAll('input').forEach((i) => { body[i.id.slice(2)] = i.value.trim(); });
+  FW.notice(el('byok-msg'), '');
+  try {
+    await FW.api('/api/byok', { method: 'POST', body: JSON.stringify(body) });
+    el('byok-key').value = '';
+    FW.notice(el('byok-msg'), `${provider} key added. Its models are now routable for you.`, 'ok');
+    loadDashboard();
+  } catch (e) { FW.notice(el('byok-msg'), e.message); }
+};
+
+(async () => {
+  try {
+    const { data } = await FW.api('/v1/providers');
+    PROVIDERS = data;
+    el('byok-provider').innerHTML = data
+      .map((p) => `<option value="${FW.escape(p.name)}">${FW.escape(p.label)}</option>`).join('');
+    el('byok-provider').onchange = renderByokForm;
+    renderByokForm();
+  } catch (_) { /* providers list is decorative until signed in */ }
+
+  if (FW.token) await loadDashboard(); else show('auth-view');
+})();
+</script>
+</body>
+</html>

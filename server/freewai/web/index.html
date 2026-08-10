@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreewAI — free OpenAI-compatible LLM gateway</title>
+<meta name="description" content="One API key. Every free LLM. FreewAI aggregates free-tier endpoints from Groq, Gemini, Cerebras, OpenRouter and more behind one OpenAI-compatible API.">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="/">Freew<span>AI</span></a>
+    <div class="links">
+      <a href="/models">Models</a>
+      <a href="/docs">Docs</a>
+      <a href="/api-docs">API</a>
+      <a href="https://github.com/freewai/freewai">GitHub</a>
+      <a class="btn sm primary" href="/dashboard">Get a free key</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <div class="hero">
+    <h1>One API key.<br><span>Every free LLM.</span></h1>
+    <p class="lead">
+      FreewAI aggregates every free-tier LLM endpoint we can find — Groq, Google Gemini,
+      Cerebras, Mistral, OpenRouter, GitHub Models and more — behind a single
+      OpenAI-compatible API with automatic health checks and failover.
+      Built for students, indie devs, and anyone with $0 to spend.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="/dashboard">Get a free API key</a>
+      <a class="btn" href="/docs">Read the quickstart</a>
+    </div>
+  </div>
+
+  <div class="grid c4" id="stats">
+    <div class="card stat"><div class="n" id="s-models">—</div><div class="l">Free models</div></div>
+    <div class="card stat"><div class="n" id="s-providers">—</div><div class="l">Providers</div></div>
+    <div class="card stat"><div class="n" id="s-healthy">—</div><div class="l">Healthy now</div></div>
+    <div class="card stat"><div class="n" id="s-cost">$0</div><div class="l">Cost to you</div></div>
+  </div>
+
+  <section>
+    <h2>Change one line</h2>
+    <p class="sub">Any OpenAI SDK works. Point <code>base_url</code> at FreewAI and keep your code.</p>
+    <div class="tabs" id="code-tabs">
+      <button class="tab active" data-key="python">Python</button>
+      <button class="tab" data-key="js">JavaScript</button>
+      <button class="tab" data-key="curl">curl</button>
+      <button class="tab" data-key="langchain">LangChain</button>
+    </div>
+    <pre id="code-sample"><code></code></pre>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <p class="sub">We do not run models. We find the free ones, watch them, and route around failure.</p>
+    <div class="grid c3">
+      <div class="card">
+        <h3>🔍 Continuous discovery</h3>
+        <p>We poll provider catalogs on a schedule and add newly released free models
+           automatically — no redeploy needed when a provider ships something new.</p>
+      </div>
+      <div class="card">
+        <h3>💓 Health checking</h3>
+        <p>Every endpoint is probed on a timer. Dead, rate-limited, or slow backends are
+           deprioritized or parked with exponential backoff.</p>
+      </div>
+      <div class="card">
+        <h3>🎯 Capability routing</h3>
+        <p>Ask for <code>auto</code> and we pick the best healthy model that can actually
+           serve your request — vision, tools, JSON mode, or context length.</p>
+      </div>
+      <div class="card">
+        <h3>🔁 Automatic failover</h3>
+        <p>A 429 or 5xx transparently retries the next-best backend, and the next key,
+           before you ever see an error.</p>
+      </div>
+      <div class="card">
+        <h3>🔑 Bring your own keys</h3>
+        <p>Paste your own free provider keys and get their full quota, encrypted at rest
+           and used only for your requests.</p>
+      </div>
+      <div class="card">
+        <h3>🧾 Honest about limits</h3>
+        <p>Free tiers are rate limited and can vanish overnight. We tell you the current
+           status of every model instead of pretending otherwise.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Live provider status</h2>
+    <p class="sub">Refreshed from the running gateway.</p>
+    <div class="card scroll">
+      <table>
+        <thead>
+          <tr><th>Provider</th><th>Models</th><th>Healthy</th><th>Configured</th><th>Free tier</th></tr>
+        </thead>
+        <tbody id="provider-rows">
+          <tr><td colspan="5" class="muted">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Smart model aliases</h2>
+    <p class="sub">Don't want to pick? Ask for an intent instead of a model name.</p>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>Alias</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">auto</td><td>Best available healthy free model</td></tr>
+          <tr><td class="mono">auto:fast</td><td>Lowest latency right now</td></tr>
+          <tr><td class="mono">auto:smart</td><td>Highest quality available</td></tr>
+          <tr><td class="mono">auto:vision</td><td>Best model that accepts images</td></tr>
+          <tr><td class="mono">auto:tools</td><td>Best model with tool calling</td></tr>
+          <tr><td class="mono">auto:code</td><td>Best code-tuned model</td></tr>
+          <tr><td class="mono">auto:long</td><td>Largest context window</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <div class="spread">
+      <div>FreewAI — free forever, MIT licensed. Not affiliated with OpenAI.</div>
+      <div><a href="/docs">Docs</a> · <a href="/models">Models</a> · <a href="https://github.com/freewai/freewai">Contribute a provider</a></div>
+    </div>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+<script>
+const SAMPLES = {
+  python: `from openai import OpenAI
+
+client = OpenAI(
+    base_url="${location.origin}/v1",
+    api_key="YOUR_FREEWAI_KEY",
+)
+
+resp = client.chat.completions.create(
+    model="auto",                      # or "auto:fast", "groq/llama-3.3-70b-versatile"
+    messages=[{"role": "user", "content": "Explain routing in one sentence."}],
+)
+print(resp.choices[0].message.content)`,
+
+  js: `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "${location.origin}/v1",
+  apiKey: "YOUR_FREEWAI_KEY",
+});
+
+const resp = await client.chat.completions.create({
+  model: "auto",
+  messages: [{ role: "user", content: "Explain routing in one sentence." }],
+});
+console.log(resp.choices[0].message.content);`,
+
+  curl: `curl ${location.origin}/v1/chat/completions \\
+  -H "Authorization: Bearer YOUR_FREEWAI_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "auto",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'`,
+
+  langchain: `from langchain_openai import ChatOpenAI
+
+llm = ChatOpenAI(
+    base_url="${location.origin}/v1",
+    api_key="YOUR_FREEWAI_KEY",
+    model="auto",
+)
+print(llm.invoke("Explain routing in one sentence.").content)`,
+};
+
+const codeEl = document.querySelector('#code-sample code');
+function showSample(key) { codeEl.textContent = SAMPLES[key]; }
+showSample('python');
+FW.tabs(document.getElementById('code-tabs'), showSample);
+
+(async () => {
+  try {
+    const status = await FW.api('/v1/status');
+    document.getElementById('s-models').textContent = status.registry.endpoints;
+    document.getElementById('s-providers').textContent = status.registry.providers;
+    document.getElementById('s-healthy').textContent = status.registry.healthy;
+
+    const rows = Object.entries(status.providers).map(([name, p]) => `
+      <tr>
+        <td><strong>${FW.escape(p.label)}</strong><br><span class="muted mono">${FW.escape(name)}</span></td>
+        <td>${p.models}</td>
+        <td>${p.healthy > 0 ? `<span class="badge healthy">${p.healthy} up</span>` : '<span class="muted">—</span>'}</td>
+        <td>${p.configured ? '<span class="badge healthy">yes</span>' : `<a class="btn sm" href="${FW.escape(p.signup_url)}" target="_blank" rel="noopener">add key</a>`}</td>
+        <td class="muted">${FW.escape(p.free_tier || '')}</td>
+      </tr>`).join('');
+    document.getElementById('provider-rows').innerHTML = rows ||
+      '<tr><td colspan="5" class="muted">No providers loaded.</td></tr>';
+  } catch (e) {
+    document.getElementById('provider-rows').innerHTML =
+      `<tr><td colspan="5" class="muted">Could not load status: ${FW.escape(e.message)}</td></tr>`;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "freewai-edge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FreewAI edge gateway — OpenAI-compatible free LLM router on Cloudflare Workers.",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-catalog.mjs",
+    "dev": "npm run sync && wrangler dev",
+    "deploy": "npm run sync && wrangler d1 execute freewai --remote --file=./schema.sql && wrangler deploy",
+    "db:local": "wrangler d1 execute freewai --local --file=./schema.sql",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}
