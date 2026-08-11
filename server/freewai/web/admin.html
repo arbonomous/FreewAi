@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — FreewAI</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="/">Freew<span>AI</span></a>
+    <div class="links">
+      <a href="/models">Models</a>
+      <a href="/docs">Docs</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/admin" class="active">Admin</a>
+      <button class="btn sm hidden" id="logout">Sign out</button>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap narrow">
+
+  <section id="auth-view">
+    <h2>Admin sign-in</h2>
+    <p class="sub">Use your FreewAI account. (In this MVP, any signed-in user can view gateway analytics — there is no separate admin role yet.)</p>
+    <div class="card">
+      <div id="auth-msg" class="hidden"></div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btn-login">Sign in</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="admin-view" class="hidden">
+
+    <!-- =========== OPERATOR KEYS =========== -->
+    <section>
+      <h2>Operator keys</h2>
+      <p class="sub">
+        One key lights up the whole gateway for every user — no <code>.env</code> edit,
+        no server restart. Paste a free provider key below and it goes live instantly.
+      </p>
+      <div class="card">
+        <div id="op-msg" class="hidden"></div>
+        <div class="row" style="margin-bottom:10px">
+          <div style="flex:1">
+            <label for="op-provider">Provider</label>
+            <select id="op-provider"></select>
+          </div>
+          <div style="flex:2.4">
+            <label for="op-key">API key</label>
+            <input id="op-key" type="password" placeholder="paste provider key (e.g. gsk_… / AIza…)">
+          </div>
+          <button class="btn primary" id="btn-op-add">Add key</button>
+        </div>
+        <div id="op-hint" class="muted" style="font-size:13px"></div>
+        <div class="scroll" style="margin-top:10px">
+          <table>
+            <thead><tr><th>Provider</th><th>Key</th><th></th></tr></thead>
+            <tbody id="op-rows"><tr><td colspan="3" class="muted">No operator keys yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========== TRAFFIC =========== -->
+    <section>
+      <h2>Gateway traffic (last 24h)</h2>
+      <p class="sub">Signups, request volume, and which models are actually getting used.</p>
+      <div class="card">
+        <div class="grid c4">
+          <div class="stat"><div class="n" id="users-total">0</div><div class="l">Total users</div></div>
+          <div class="stat"><div class="n" id="users-24h">0</div><div class="l">New (24h)</div></div>
+          <div class="stat"><div class="n" id="req-24h">0</div><div class="l">Requests (24h)</div></div>
+          <div class="stat"><div class="n" id="success-24h">—</div><div class="l">Success rate</div></div>
+        </div>
+
+        <h3 style="margin-top:18px">By provider</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Provider</th><th>Requests</th><th>Successful</th></tr></thead>
+            <tbody id="by-provider"><tr><td colspan="3" class="muted">No traffic yet.</td></tr></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:18px">Top models served</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Model</th><th>Requests</th></tr></thead>
+            <tbody id="by-model"><tr><td colspan="2" class="muted">No traffic yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Quick test</h2>
+      <p class="sub">Fire a request through the gateway to confirm the operator key works.</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <input id="test-model" placeholder="model (e.g. auto)" value="auto">
+          <button class="btn primary" id="btn-test">Send test request</button>
+        </div>
+        <div id="test-out" class="muted" style="font-size:13px;white-space:pre-wrap"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    <div class="spread">
+      <div>FreewAI — free forever, MIT licensed.</div>
+      <div><a href="/docs">Docs</a> · <a href="/models">Models</a></div>
+    </div>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+<script>
+const el = (id) => document.getElementById(id);
+let PROVIDERS = [];
+
+function show(view) {
+  ['auth-view', 'admin-view'].forEach((v) => el(v).classList.add('hidden'));
+  el(view).classList.remove('hidden');
+  el('logout').classList.toggle('hidden', view === 'auth-view');
+}
+
+async function loadAdmin() {
+  let stats;
+  try {
+    stats = await FW.api('/api/admin/stats');
+  } catch (e) {
+    FW.token = ''; show('auth-view'); return;
+  }
+  show('admin-view');
+  el('users-total').textContent = stats.users.total;
+  el('users-24h').textContent = stats.users.new_24h;
+  el('req-24h').textContent = stats.traffic_24h.requests;
+  el('success-24h').textContent =
+    stats.traffic_24h.success_rate !== null ? `${Math.round(stats.traffic_24h.success_rate * 100)}%` : '—';
+
+  el('by-provider').innerHTML = stats.by_provider.length
+    ? stats.by_provider.map((r) => `
+      <tr><td><strong>${FW.escape(r.provider)}</strong></td><td>${r.n}</td>
+      <td>${r.ok || 0}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted">No traffic yet.</td></tr>';
+
+  el('by-model').innerHTML = stats.by_model.length
+    ? stats.by_model.map((r) => `
+      <tr><td class="mono">${FW.escape(r.served_model)}</td><td>${r.n}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="muted">No traffic yet.</td></tr>';
+
+  loadOperatorKeys();
+}
+
+async function loadOperatorKeys() {
+  try {
+    const { data } = await FW.api('/v1/providers');
+    PROVIDERS = data;
+    el('op-provider').innerHTML = data
+      .map((p) => `<option value="${FW.escape(p.name)}">${FW.escape(p.label)}</option>`).join('');
+    const p = data[0];
+    el('op-hint').innerHTML = p
+      ? `${FW.escape(p.free_tier)} <a href="${FW.escape(p.signup_url)}" target="_blank" rel="noopener">Get a free ${FW.escape(p.label)} key →</a>`
+      : '';
+  } catch (_) { /* non-fatal */ }
+}
+
+el('btn-login').onclick = async () => {
+  const email = el('email').value.trim();
+  const password = el('password').value;
+  FW.notice(el('auth-msg'), '');
+  try {
+    const data = await FW.api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    FW.token = data.token;
+    await loadAdmin();
+  } catch (e) { FW.notice(el('auth-msg'), e.message); }
+};
+el('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') el('btn-login').click(); });
+el('logout').onclick = () => { FW.token = ''; show('auth-view'); };
+
+el('btn-op-add').onclick = async () => {
+  const provider = el('op-provider').value;
+  const api_key = el('op-key').value.trim();
+  FW.notice(el('op-msg'), '');
+  try {
+    const r = await FW.api('/api/admin/operator-key', {
+      method: 'POST', body: JSON.stringify({ provider, api_key }),
+    });
+    el('op-key').value = '';
+    FW.notice(el('op-msg'),
+      `${provider} key live. Gateway now configurable: ${r.configured_providers.join(', ') || 'none'}.`, 'ok');
+    loadOperatorKeys();
+  } catch (e) { FW.notice(el('op-msg'), e.message); }
+};
+
+el('btn-test').onclick = async () => {
+  el('test-out').textContent = 'Sending…';
+  try {
+    const r = await FW.api('/v1/chat/completions', {
+      method: 'POST',
+      body: JSON.stringify({
+        model: el('test-model').value.trim() || 'auto',
+        messages: [{ role: 'user', content: 'Reply with exactly: FREEWAI ONLINE' }],
+      }),
+    });
+    el('test-out').textContent =
+      `✓ 200 — model: ${r.model}\n${JSON.stringify(r.choices?.[0]?.message?.content || r, null, 2)}`;
+    loadAdmin();
+  } catch (e) {
+    el('test-out').textContent = `✗ ${e.status || ''} ${e.message}`;
+  }
+};
+
+(async () => {
+  try {
+    const { data } = await FW.api('/v1/providers');
+    PROVIDERS = data;
+    el('op-provider').innerHTML = data
+      .map((p) => `<option value="${FW.escape(p.name)}">${FW.escape(p.label)}</option>`).join('');
+    const p = data[0];
+    el('op-hint').innerHTML = p
+      ? `${FW.escape(p.free_tier)} <a href="${FW.escape(p.signup_url)}" target="_blank" rel="noopener">Get a free ${FW.escape(p.label)} key →</a>`
+      : '';
+  } catch (_) { /* providers list is decorative until signed in */ }
+  if (FW.token) await loadAdmin(); else show('auth-view');
+})();
+</script>
+</body>
+</html>

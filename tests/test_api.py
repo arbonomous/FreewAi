@@ -14,38 +14,6 @@ import pytest
 from conftest import make_chat_response
 
 
-@pytest.fixture
-def mock_upstream(monkeypatch):
-    """Install a fake upstream and record every call the router makes."""
-    calls: list[httpx.Request] = []
-    state = {"handler": None}
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        return state["handler"](request)
-
-    def always_ok(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=make_chat_response())
-
-    state["handler"] = always_ok
-
-    from freewai import router
-
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(router, "_client", client)
-    monkeypatch.setattr(router, "get_client", lambda: client)
-
-    class Control:
-        def __init__(self, calls_ref):
-            self.calls = calls_ref
-
-        @staticmethod
-        def set(fn):
-            state["handler"] = fn
-
-    return Control(calls)
-
-
 # --------------------------------------------------------------------------
 # Meta endpoints
 # --------------------------------------------------------------------------

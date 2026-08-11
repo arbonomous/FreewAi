@@ -64,15 +64,22 @@ class KeyPool:
         return bool(p and p.keyless)
 
     def shared_credentials(self, provider: str) -> list[Credential]:
-        settings = get_settings()
         # A keyless provider is always usable — hand back a placeholder
         # credential so the rest of the pipeline needs no special casing.
         if self._is_keyless(provider):
             return [Credential(provider=provider, api_key="", source="keyless", ref="keyless")]
-        keys = settings.keys_for(provider)
+        # Runtime operator keys (set via the admin UI) take precedence over
+        # the frozen startup .env values, so adding a key needs no restart.
+        settings = get_settings()
+        from .operator_keys import operator_store
+
+        keys = operator_store.keys_for(provider)
+        if not keys:
+            keys = settings.keys_for(provider)  # fallback: .env FREEWAI_KEY_*
         extra: dict[str, Any] = {}
         if provider == "cloudflare" and settings.cloudflare_account_id:
             extra["account_id"] = settings.cloudflare_account_id
+        keys = self._rotate(provider, keys)
         return [
             Credential(provider=provider, api_key=k, source="shared", ref=f"shared:{i}", extra=extra)
             for i, k in enumerate(keys)
@@ -119,10 +126,12 @@ class KeyPool:
         return bool(self.candidates(provider, user_id))
 
     def configured_providers(self, user_id: str | None) -> set[str]:
+        from .operator_keys import operator_store
         from .registry import registry
 
         settings = get_settings()
         out = {p for p in settings.shared_keys if settings.keys_for(p)}
+        out |= operator_store.configured_providers()  # runtime-set operator keys
         out |= {name for name, p in registry.providers.items() if p.keyless}
         if user_id:
             rows = db.query(

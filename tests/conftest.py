@@ -72,3 +72,43 @@ def make_chat_response(content: str = "hello from upstream") -> dict:
         ],
         "usage": {"prompt_tokens": 9, "completion_tokens": 4, "total_tokens": 13},
     }
+
+
+@pytest.fixture
+def mock_upstream(monkeypatch):
+    """Install a fake upstream and record every call the router makes."""
+    import httpx
+
+    from freewai import router
+
+    calls: list[httpx.Request] = []
+    state = {"handler": None}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return state["handler"](request)
+
+    def always_ok(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=make_chat_response())
+
+    state["handler"] = always_ok
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(router, "_client", client)
+    monkeypatch.setattr(router, "get_client", lambda: client)
+
+    class Control:
+        def __init__(self, calls_ref):
+            self.calls = calls_ref
+
+        @staticmethod
+        def set(fn):
+            state["handler"] = fn
+
+    return Control(calls)
+
+
+@pytest.fixture
+def mock_gemini(monkeypatch):
+    """Alias kept for parity; same fake-upstream mechanism as mock_upstream."""
+    return mock_upstream(monkeypatch)

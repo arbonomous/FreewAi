@@ -506,6 +506,97 @@ async def admin_refresh(user: dict[str, Any] = Depends(current_user)) -> dict[st
 
 
 # ==========================================================================
+# Operator keys + admin analytics
+# (One operator key lights up the whole gateway for every user — no restart.)
+# ==========================================================================
+@app.post("/api/admin/operator-key")
+async def set_operator_key(
+    payload: dict[str, Any], user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    from .operator_keys import operator_store
+
+    provider = (payload.get("provider") or "").strip().lower()
+    api_key = (payload.get("api_key") or "").strip()
+    try:
+        operator_store.set_key(provider, api_key)
+    except ValueError as exc:
+        raise HTTPException(400, error_response(str(exc)))
+    registry.refresh_configured_status(operator_store.configured_providers())
+    return {
+        "ok": True,
+        "provider": provider,
+        "hint": operator_store.list_metadata() and operator_store.list_metadata()[-1].get("hint"),
+        "configured_providers": sorted(operator_store.configured_providers()),
+    }
+
+
+@app.delete("/api/admin/operator-key/{provider}")
+async def delete_operator_key(
+    provider: str, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    from .operator_keys import operator_store
+
+    operator_store.delete_key(provider)
+    registry.refresh_configured_status(operator_store.configured_providers())
+    return {"ok": True, "configured_providers": sorted(operator_store.configured_providers())}
+
+
+@app.get("/api/admin/stats")
+async def admin_stats(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Signups, request traffic, and per-model usage across the whole gateway."""
+    from .operator_keys import operator_store
+
+    day_ago = db.now() - 86400
+    total_users = db.query_one("SELECT COUNT(*) AS n FROM users")["n"]
+    new_24h = db.query_one(
+        "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", (day_ago,)
+    )["n"]
+    total_keys = db.query_one("SELECT COUNT(*) AS n FROM api_keys WHERE revoked = 0")["n"]
+
+    traffic = db.query_one(
+        """
+        SELECT COUNT(*) AS requests,
+               SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) AS ok,
+               AVG(latency_ms) AS avg_latency
+        FROM usage_log WHERE ts >= ?
+        """,
+        (day_ago,),
+    )
+    by_provider = db.query(
+        """
+        SELECT provider, COUNT(*) AS n,
+               SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) AS ok
+        FROM usage_log WHERE ts >= ? AND provider IS NOT NULL
+        GROUP BY provider ORDER BY n DESC
+        """,
+        (day_ago,),
+    )
+    by_model = db.query(
+        """
+        SELECT served_model, COUNT(*) AS n
+        FROM usage_log WHERE ts >= ? AND served_model IS NOT NULL
+        GROUP BY served_model ORDER BY n DESC LIMIT 10
+        """,
+        (day_ago,),
+    )
+    return {
+        "users": {"total": int(total_users), "new_24h": int(new_24h), "active_keys": int(total_keys)},
+        "traffic_24h": {
+            "requests": int(traffic["requests"] or 0),
+            "success_rate": (
+                round(int(traffic["ok"] or 0) / int(traffic["requests"]), 3)
+                if traffic["requests"]
+                else None
+            ),
+            "avg_latency_ms": int(traffic["avg_latency"]) if traffic["avg_latency"] else None,
+        },
+        "by_provider": [dict(r) for r in by_provider],
+        "by_model": [dict(r) for r in by_model],
+        "configured_providers": sorted(operator_store.configured_providers()),
+    }
+
+
+# ==========================================================================
 # Static UI
 # ==========================================================================
 def _serve(filename: str) -> FileResponse:
@@ -523,6 +614,11 @@ async def index() -> FileResponse:
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard() -> FileResponse:
     return _serve("dashboard.html")
+
+
+@app.get("/admin", include_in_schema=False)
+async def admin_page() -> FileResponse:
+    return _serve("admin.html")
 
 
 @app.get("/docs", include_in_schema=False)

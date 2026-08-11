@@ -89,3 +89,15 @@ CREATE TABLE IF NOT EXISTS discovered_models (
     first_seen  INTEGER NOT NULL,
     last_seen   INTEGER NOT NULL
 );
+
+-- Operator-managed shared provider keys, set at runtime via the admin UI.
+-- These light up the whole gateway for every user — no .env edit, no restart.
+CREATE TABLE IF NOT EXISTS operator_keys (
+    id           TEXT PRIMARY KEY,
+    provider     TEXT NOT NULL,
+    encrypted_key TEXT NOT NULL,
+    hint         TEXT NOT NULL DEFAULT '',
+    disabled     INTEGER NOT NULL DEFAULT 0,
+    added_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_opkeys_provider ON operator_keys(provider, disabled);

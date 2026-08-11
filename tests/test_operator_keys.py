@@ -1,0 +1,70 @@
+"""Operator-key store + admin analytics tests.
+
+The key behavior to prove: a provider key set at runtime becomes routable
+immediately, with no server restart and no .env change. That is the plug-and-
+play gap the gateway was missing.
+"""
+
+import pytest
+
+from freewai.keypool import key_pool
+from freewai.operator_keys import operator_store
+
+
+@pytest.fixture(autouse=True)
+def _scrub_operator_keys():
+    """Tests must not leak operator keys between each other or the live DB."""
+    yield
+    operator_store._load_from_db()
+
+
+def test_set_key_makes_provider_routable_without_restart():
+    operator_store.set_key("groq", "gsk-test-1234567890")
+    assert "groq" in operator_store.configured_providers()
+    assert operator_store.keys_for("groq") == ["gsk-test-1234567890"]
+    creds = key_pool.shared_credentials("groq")
+    assert any(c.source == "shared" and c.api_key == "gsk-test-1234567890" for c in creds)
+    assert "groq" in key_pool.configured_providers(None)
+
+
+def test_set_key_rejects_unknown_provider():
+    with pytest.raises(ValueError):
+        operator_store.set_key("not_a_provider", "whatever-12345678")
+
+
+def test_set_key_rejects_too_short_key():
+    with pytest.raises(ValueError):
+        operator_store.set_key("groq", "short")
+
+
+def test_delete_key_removes_provider():
+    operator_store.set_key("groq", "gsk-test-1234567890")
+    operator_store.delete_key("groq")
+    assert "groq" not in operator_store.configured_providers()
+    # The runtime store no longer returns the key; a .env FREEWAI_KEY_GROQ
+    # backstop (if configured) is still honored — that's intended.
+    assert operator_store.keys_for("groq") == []
+    assert all(c.api_key != "gsk-test-1234567890" for c in key_pool.shared_credentials("groq"))
+
+
+def test_set_key_replaces_existing_for_same_provider():
+    operator_store.set_key("groq", "gsk-first-123456789")
+    operator_store.set_key("groq", "gsk-second-12345678")
+    assert operator_store.keys_for("groq") == ["gsk-second-12345678"]
+
+
+def test_admin_stats_reports_signups_and_traffic(client, user_token, mock_upstream):
+    """/api/admin/stats aggregates users + 24h traffic for the operator."""
+    token = user_token["token"]
+    # The API expects an `fw-…` API key (not the session JWT) on /v1/chat/completions.
+    key = client.post(
+        "/api/keys", headers={"Authorization": f"Bearer {token}"}, json={}
+    ).json()["key"]
+    client.post(
+        "/v1/chat/completions",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"model": "auto", "messages": [{"role": "user", "content": "hi"}]},
+    )
+    stats = client.get("/api/admin/stats", headers={"Authorization": f"Bearer {token}"}).json()
+    assert stats["users"]["total"] >= 1
+    assert stats["traffic_24h"]["requests"] >= 1
