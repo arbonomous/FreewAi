@@ -182,11 +182,21 @@ el('btn-login').onclick = async () => {
   const email = el('email').value.trim();
   const password = el('password').value;
   FW.notice(el('auth-msg'), '');
+  el('btn-login').disabled = true;
+  el('btn-login').textContent = 'Signing in…';
   try {
     const data = await FW.api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     FW.token = data.token;
     await loadAdmin();
-  } catch (e) { FW.notice(el('auth-msg'), e.message); }
+  } catch (e) {
+    const msg = (e.message === 'Failed to fetch')
+      ? 'Cannot reach the server. Is FreewAI running on this host?'
+      : e.message;
+    FW.notice(el('auth-msg'), msg);
+  } finally {
+    el('btn-login').disabled = false;
+    el('btn-login').textContent = 'Sign in';
+  }
 };
 el('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') el('btn-login').click(); });
 el('logout').onclick = () => { FW.token = ''; show('auth-view'); };
