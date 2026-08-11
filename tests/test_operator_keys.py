@@ -95,3 +95,24 @@ def test_admin_stats_reports_signups_and_traffic(client, user_token, mock_upstre
     stats = client.get("/api/admin/stats", headers={"Authorization": f"Bearer {token}"}).json()
     assert stats["users"]["total"] >= 1
     assert stats["traffic_24h"]["requests"] >= 1
+
+
+def test_runtime_added_key_is_routable_end_to_end():
+    """Regression: a key added at runtime must actually route, not be blocked
+    by the registry's stale `unconfigured` status. Reproduces the bug where the
+    gateway returned 'cooling down' for a provider that key_pool said was live.
+    """
+    from freewai.router import select_endpoints
+    from freewai.schemas import ChatCompletionRequest
+
+    operator_store.set_key("cerebras", "csk-routable-test-1234567890")
+    try:
+        req = ChatCompletionRequest.model_validate(
+            {"model": "auto", "messages": [{"role": "user", "content": "hi"}]}
+        )
+        endpoints = select_endpoints(req, user_id=None)
+        assert any(ep.provider == "cerebras" for ep in endpoints), (
+            "cerebras endpoint should be routable after a runtime key add"
+        )
+    finally:
+        operator_store.delete_key("cerebras")

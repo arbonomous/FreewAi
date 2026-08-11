@@ -21,6 +21,7 @@ from .keypool import Credential, key_pool
 from .providers import ProviderError, call_upstream, get_adapter, stream_upstream
 from .registry import (
     STATUS_DEGRADED,
+    STATUS_DOWN,
     STATUS_HEALTHY,
     STATUS_UNKNOWN,
     Endpoint,
@@ -156,7 +157,12 @@ def select_endpoints(
             continue
         if ep.provider.lower() in deny:
             continue
-        if not ep.is_available(now_ts):
+        # Trust key_pool (the live source of truth for keys) over the registry's
+        # cached `configured` status, which can desync after a runtime key add.
+        # We still skip endpoints that are actively cooling down after failures.
+        if ep.cooldown_until > now_ts:
+            continue
+        if ep.status == STATUS_DOWN:
             continue
         if any(not ep.has_cap(c) for c in caps):
             continue
@@ -226,9 +232,17 @@ def _explain_no_route(
             "currently healthy free model. Shorten the prompt or add a long-context provider."
         )
     # Surface the real reason when a configured key was rejected, instead of a
-    # generic "cooling down" that hides a bad key paste.
+    # generic "cooling down" that hides a bad key paste. Only consider providers
+    # the caller can actually use, so a stale error on an unconfigured provider
+    # (e.g. groq when only cerebras is configured) can't poison the message.
     bad_key = next(
-        (e for e in candidates if e.last_error and ("401" in e.last_error or "403" in e.last_error or "Invalid" in e.last_error)),
+        (
+            e
+            for e in candidates
+            if e.provider in available
+            and e.last_error
+            and ("401" in e.last_error or "403" in e.last_error or "Invalid" in e.last_error)
+        ),
         None,
     )
     if bad_key:
