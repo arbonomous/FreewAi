@@ -244,51 +244,10 @@ async def discover_gemini_models(
     return out
 
 
-async def discover_github_catalog(
-    client: httpx.AsyncClient, provider_name: str = "github"
-) -> list[dict[str, Any]]:
-    provider = registry.providers[provider_name]
-    creds = key_pool.candidates(provider_name, user_id=None)
-    headers = {"Accept": "application/vnd.github+json"}
-    if creds:
-        headers["Authorization"] = f"Bearer {creds[0].api_key}"
-    data = await _fetch_json(client, provider.models_url or "", headers)
-    if not data:
-        return []
-
-    items = data if isinstance(data, list) else data.get("models", [])
-    out: list[dict[str, Any]] = []
-    for item in items or []:
-        if not isinstance(item, dict):
-            continue
-        model_id = item.get("id") or item.get("name")
-        if not model_id:
-            continue
-        ctx = int(item.get("limits", {}).get("max_input_tokens") or 32768)
-        caps = _caps_from_id(model_id, item)
-        if "image" in (item.get("supported_input_modalities") or []):
-            caps.append("vision")
-        out.append(
-            {
-                "provider": provider_name,
-                "id": model_id,
-                "family": _family_from_id(model_id),
-                "display_name": f"{item.get('name', model_id)} (GitHub Models)",
-                "ctx": ctx,
-                "max_output": int(item.get("limits", {}).get("max_output_tokens") or 4096),
-                "caps": sorted(set(caps)),
-                "quality": 0.7,
-                "tier": "free",
-            }
-        )
-    return out
-
-
 DISCOVERY_FUNCS = {
     "openai_models": discover_openai_models,
     "openrouter_free": discover_openrouter_free,
     "gemini_models": discover_gemini_models,
-    "github_catalog": discover_github_catalog,
 }
 
 

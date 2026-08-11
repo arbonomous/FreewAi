@@ -71,19 +71,6 @@
         "X-Title": "FreewAI"
       }
     },
-    "github": {
-      "label": "GitHub Models",
-      "adapter": "openai",
-      "base_url": "https://models.github.ai/inference",
-      "models_url": "https://models.github.ai/catalog/models",
-      "auth": "bearer",
-      "signup_url": "https://github.com/settings/tokens",
-      "free_tier": "Free for GitHub accounts with a PAT (models:read scope). Low rate limits.",
-      "tos_note": "Personal access token required. Intended for experimentation, not production traffic.",
-      "shared_ok": false,
-      "speed_score": 0.7,
-      "discovery": "github_catalog"
-    },
     "cloudflare": {
       "label": "Cloudflare Workers AI",
       "adapter": "cloudflare",

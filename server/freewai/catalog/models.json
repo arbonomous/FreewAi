@@ -255,28 +255,6 @@
       "tier": "free"
     },
     {
-      "provider": "github",
-      "id": "openai/gpt-4o-mini",
-      "family": "gpt-4o-mini",
-      "display_name": "GPT-4o mini (GitHub Models)",
-      "ctx": 128000,
-      "max_output": 16384,
-      "caps": ["chat", "tools", "json", "vision"],
-      "quality": 0.8,
-      "tier": "free"
-    },
-    {
-      "provider": "github",
-      "id": "openai/gpt-4.1-mini",
-      "family": "gpt-4.1-mini",
-      "display_name": "GPT-4.1 mini (GitHub Models)",
-      "ctx": 1048576,
-      "max_output": 32768,
-      "caps": ["chat", "tools", "json", "vision", "long-context"],
-      "quality": 0.84,
-      "tier": "free"
-    },
-    {
       "provider": "cloudflare",
       "id": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "family": "llama-3.3-70b",

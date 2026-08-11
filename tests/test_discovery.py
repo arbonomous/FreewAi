@@ -8,7 +8,6 @@ import pytest
 from freewai.health import (
     _caps_from_id,
     discover_gemini_models,
-    discover_github_catalog,
     discover_openai_models,
     discover_openrouter_free,
     probe_endpoint,
@@ -120,21 +119,6 @@ async def test_gemini_parser_skips_non_chat_models(monkeypatch):
     models = await discover_gemini_models(mock_client(payload))
     assert [m["id"] for m in models] == ["gemini-2.0-flash"]
     assert models[0]["ctx"] == 1048576
-    assert "vision" in models[0]["caps"]
-
-
-async def test_github_catalog_parser():
-    payload = [
-        {
-            "id": "openai/gpt-4o-mini",
-            "name": "GPT-4o mini",
-            "limits": {"max_input_tokens": 128000, "max_output_tokens": 16384},
-            "supported_input_modalities": ["text", "image"],
-        }
-    ]
-    models = await discover_github_catalog(mock_client(payload))
-    assert models[0]["id"] == "openai/gpt-4o-mini"
-    assert models[0]["ctx"] == 128000
     assert "vision" in models[0]["caps"]
 
 

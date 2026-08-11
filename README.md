@@ -5,7 +5,7 @@
 **One API key. Every free LLM.**
 
 A free, OpenAI-compatible LLM gateway that aggregates every free-tier endpoint it can find —
-Groq, Google Gemini, Cerebras, Mistral, OpenRouter, GitHub Models, Cloudflare Workers AI and
+Groq, Google Gemini, Cerebras, Mistral, OpenRouter, Cloudflare Workers AI and
 more — behind a single API with health checking, capability-aware routing, and automatic failover.
 
 [Quickstart](#quickstart) · [Architecture](#architecture) · [Deploy free](#deploy-for-free) · [Add a provider](#adding-a-new-provider) · [Roadmap](#roadmap)
@@ -172,7 +172,7 @@ Optional non-standard fields. OpenAI clients ignore them; FreewAI honours them.
               │              │               │               │              │
               └──────────────┴───────────────┼───────────────┴──────────────┘
                                              ▼
-        Groq · Cerebras · Gemini · Mistral · OpenRouter · GitHub · Cloudflare · HF · …
+        Groq · Cerebras · Gemini · Mistral · OpenRouter · Cloudflare · HF · …
 ```
 
 **Request lifecycle**
@@ -288,9 +288,8 @@ Changing `FREEWAI_SECRET` invalidates all sessions and makes stored BYOK keys un
 | Google Gemini | `FREEWAI_KEY_GEMINI` | <https://aistudio.google.com/apikey> |
 | Mistral | `FREEWAI_KEY_MISTRAL` | <https://console.mistral.ai/api-keys> |
 | OpenRouter | `FREEWAI_KEY_OPENROUTER` | <https://openrouter.ai/keys> |
-| GitHub Models | `FREEWAI_KEY_GITHUB` | PAT with `models:read` |
-| Cloudflare | `FREEWAI_KEY_CLOUDFLARE` + `FREEWAI_CLOUDFLARE_ACCOUNT_ID` | <https://dash.cloudflare.com/profile/api-tokens> |
 | Hugging Face | `FREEWAI_KEY_HUGGINGFACE` | <https://huggingface.co/settings/tokens> |
+| Cloudflare | `FREEWAI_KEY_CLOUDFLARE` + `FREEWAI_CLOUDFLARE_ACCOUNT_ID` | <https://dash.cloudflare.com/profile/api-tokens> |
 | NVIDIA NIM | `FREEWAI_KEY_NVIDIA` | <https://build.nvidia.com> |
 | Cohere | `FREEWAI_KEY_COHERE` | <https://dashboard.cohere.com/api-keys> |
 | Scaleway | `FREEWAI_KEY_SCALEWAY` | <https://console.scaleway.com> |
@@ -350,11 +349,33 @@ API is the one example in-tree). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 bash build.sh install     # venv + dependencies
-bash build.sh test        # pytest (78 tests)
+bash build.sh test        # pytest (88 tests)
 bash build.sh run         # dev server with reload
-bash build.sh verify      # 45 live checks against a running server
+bash build.sh verify      # live HTTP checks against a running server
 bash build.sh check       # lint + format + test
+```
 
+**Run it as a background server (survives your terminal):**
+
+```bash
+bash start.sh              # start on http://127.0.0.1:8000
+bash start.sh status       # is it up?
+bash start.sh logs         # tail the server log
+bash start.sh restart      # bounce it
+bash start.sh stop         # stop it
+```
+
+**Talk to it from your terminal:**
+
+```bash
+./chat.sh fw-YOUR-KEY      # interactive chat loop (works in bash & zsh)
+```
+
+`start.sh` keeps the server running after you close the terminal and tracks the PID in
+`data/freewai.pid`; `chat.sh` is a copy-paste-free way to hold a conversation through your
+`fw-` key. Both require `bash build.sh install` first.
+
+```bash
 cd edge && npm test       # 21 edge-runtime tests
 ```
 
@@ -366,6 +387,7 @@ cd edge && npm test       # 21 edge-runtime tests
 | `tests/test_api.py` | 19 | OpenAI shape, streaming, failover, key rotation |
 | `tests/test_accounts.py` | 26 | Auth, keys, BYOK encryption, quotas, privacy |
 | `tests/test_discovery.py` | 15 | Catalog parsers, health probes, registry merge |
+| `tests/test_operator_keys.py` | 10 | Runtime operator keys, secret persistence, routing |
 | `edge/test/edge.test.mjs` | 21 | Worker crypto, catalog, routing, payload shaping |
 | `scripts/verify_live.py` | 45 | Real HTTP against a running server |
 
@@ -392,7 +414,7 @@ auth, quota, routing, adapters, SSE — runs for real in tests without touching 
 
 > **Operators:** you are responsible for the terms of any key you configure as shared capacity.
 > Before setting `shared_ok: true`, read that provider's terms yourself. Several free tiers
-> (Cohere trial, GitHub Models) prohibit production or third-party use outright.
+> (Cohere trial, some OpenRouter free models) prohibit production or third-party use outright.
 
 ### Abuse prevention
 
