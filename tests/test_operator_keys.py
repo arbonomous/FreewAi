@@ -2,13 +2,40 @@
 
 The key behavior to prove: a provider key set at runtime becomes routable
 immediately, with no server restart and no .env change. That is the plug-and-
-play gap the gateway was missing.
+play gap the gateway was missing. Also: the JWT/encryption secret must persist
+across restarts, or previously-saved keys become undecryptable.
 """
 
 import pytest
 
+from freewai.config import get_settings
 from freewai.keypool import key_pool
 from freewai.operator_keys import operator_store
+
+
+def test_secret_persists_across_restarts(tmp_path, monkeypatch):
+    """A generated secret is written to .secret and reused on the next boot."""
+    db = tmp_path / "freewai.db"
+    secret_file = tmp_path / ".secret"
+    monkeypatch.setenv("FREEWAI_DB_PATH", str(db))
+    monkeypatch.setenv("FREEWAI_SECRET", "change-me-to-a-long-random-string")
+    get_settings.cache_clear()
+
+    s1 = get_settings()
+    assert secret_file.is_file(), "secret should be persisted to .secret"
+    assert len(s1.secret) >= 32
+
+    # Simulate a restart: fresh process reading the same files.
+    get_settings.cache_clear()
+    s2 = get_settings()
+    assert s2.secret == s1.secret, "secret must be stable across restarts"
+
+
+def test_explicit_secret_is_used(tmp_path, monkeypatch):
+    monkeypatch.setenv("FREEWAI_DB_PATH", str(tmp_path / "freewai.db"))
+    monkeypatch.setenv("FREEWAI_SECRET", "my-fixed-deploy-secret")
+    get_settings.cache_clear()
+    assert get_settings().secret == "my-fixed-deploy-secret"
 
 
 @pytest.fixture(autouse=True)

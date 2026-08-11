@@ -120,13 +120,30 @@ class Settings:
 def get_settings() -> Settings:
     _load_dotenv(REPO_ROOT / ".env")
 
-    secret = _env("FREEWAI_SECRET")
-    if not secret or secret == "change-me-to-a-long-random-string":
-        # Dev fallback: stable for the process, warns loudly in logs elsewhere.
-        secret = os.environ.setdefault("FREEWAI_SECRET_RUNTIME", secrets.token_hex(32))
-
     db_path = Path(_env("FREEWAI_DB_PATH", str(REPO_ROOT / "data" / "freewai.db")))
     if not db_path.is_absolute():
+        db_path = (REPO_ROOT / db_path).resolve()
+
+    secret = _env("FREEWAI_SECRET")
+    if not secret or secret == "change-me-to-a-long-random-string":
+        # Persist a stable secret across restarts. Operator keys are encrypted
+        # with this secret, so a fresh random value on every boot would make
+        # previously-saved keys undecryptable. We write it next to the DB.
+        secret = ""  # drop placeholder/empty before re-deriving
+        secret_file = db_path.parent / ".secret"
+        try:
+            if secret_file.is_file():
+                secret = secret_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            secret = ""
+        if not secret:
+            secret = secrets.token_hex(32)
+            try:
+                secret_file.write_text(secret, encoding="utf-8")
+                secret_file.chmod(0o600)
+            except OSError:
+                pass  # ephemeral fallback: stable for this process only
+
         db_path = (REPO_ROOT / db_path).resolve()
 
     shared_keys = {p: _env_keys(f"FREEWAI_KEY_{p.upper()}") for p in SHARED_KEY_PROVIDERS}

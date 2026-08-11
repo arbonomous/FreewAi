@@ -225,6 +225,17 @@ def _explain_no_route(
             f"Your prompt needs about {min_ctx} tokens of context, which exceeds every "
             "currently healthy free model. Shorten the prompt or add a long-context provider."
         )
+    # Surface the real reason when a configured key was rejected, instead of a
+    # generic "cooling down" that hides a bad key paste.
+    bad_key = next(
+        (e for e in candidates if e.last_error and ("401" in e.last_error or "403" in e.last_error or "Invalid" in e.last_error)),
+        None,
+    )
+    if bad_key:
+        return (
+            f"A key for {bad_key.provider} was rejected by the provider (401/403). "
+            "Check the key is correct and still active, then try again."
+        )
     return "All matching free endpoints are rate limited or cooling down. Try again in a minute."
 
 
