@@ -592,6 +592,10 @@ async def admin_stats(user: dict[str, Any] = Depends(current_user)) -> dict[str,
         },
         "by_provider": [dict(r) for r in by_provider],
         "by_model": [dict(r) for r in by_model],
+        "operator_keys": [
+            {"provider": k["provider"], "hint": k["hint"]}
+            for k in operator_store.list_metadata()
+        ],
         "configured_providers": sorted(operator_store.configured_providers()),
     }
 

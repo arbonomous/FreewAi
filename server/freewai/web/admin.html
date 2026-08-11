@@ -163,7 +163,10 @@ async function loadAdmin() {
     : '<tr><td colspan="2" class="muted">No traffic yet.</td></tr>';
 
   loadOperatorKeys();
+  renderOperatorKeys(stats.operator_keys || []);
 }
+
+const FALLBACK_PROVIDERS = ['groq', 'gemini', 'cerebras', 'openrouter', 'deepinfra', 'together', 'grok', 'mistral', 'fireworks', 'openai', 'anthropic', 'github'];
 
 async function loadOperatorKeys() {
   try {
@@ -175,7 +178,34 @@ async function loadOperatorKeys() {
     el('op-hint').innerHTML = p
       ? `${FW.escape(p.free_tier)} <a href="${FW.escape(p.signup_url)}" target="_blank" rel="noopener">Get a free ${FW.escape(p.label)} key →</a>`
       : '';
-  } catch (_) { /* non-fatal */ }
+  } catch (_) {
+    // Fallback so the dropdown is never empty (backend still validates the name).
+    if (!el('op-provider').options.length) {
+      el('op-provider').innerHTML = FALLBACK_PROVIDERS
+        .map((n) => `<option value="${n}">${n[0].toUpperCase()}${n.slice(1)}</option>`).join('');
+    }
+  }
+}
+
+function renderOperatorKeys(keys) {
+  el('op-rows').innerHTML = keys.length
+    ? keys.map((k) => `
+      <tr><td><strong>${FW.escape(k.provider)}</strong></td>
+      <td class="mono">${FW.escape(k.hint || '••••')}</td>
+      <td><button class="btn sm danger" data-del="${FW.escape(k.provider)}">Remove</button></td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted">No operator keys yet.</td></tr>';
+  document.querySelectorAll('#op-rows [data-del]').forEach((b) => {
+    b.onclick = () => removeOperatorKey(b.getAttribute('data-del'));
+  });
+}
+
+async function removeOperatorKey(provider) {
+  FW.notice(el('op-msg'), '');
+  try {
+    const r = await FW.api(`/api/admin/operator-key/${provider}`, { method: 'DELETE' });
+    FW.notice(el('op-msg'), `${provider} removed. Configurable now: ${r.configured_providers.join(', ') || 'none'}.`, 'ok');
+    loadAdmin();
+  } catch (e) { FW.notice(el('op-msg'), e.message); }
 }
 
 el('btn-login').onclick = async () => {
@@ -205,6 +235,8 @@ el('btn-op-add').onclick = async () => {
   const provider = el('op-provider').value;
   const api_key = el('op-key').value.trim();
   FW.notice(el('op-msg'), '');
+  if (!provider) { FW.notice(el('op-msg'), 'Choose a provider first.'); return; }
+  if (api_key.length < 8) { FW.notice(el('op-msg'), 'That does not look like a valid key.'); return; }
   try {
     const r = await FW.api('/api/admin/operator-key', {
       method: 'POST', body: JSON.stringify({ provider, api_key }),
@@ -212,7 +244,7 @@ el('btn-op-add').onclick = async () => {
     el('op-key').value = '';
     FW.notice(el('op-msg'),
       `${provider} key live. Gateway now configurable: ${r.configured_providers.join(', ') || 'none'}.`, 'ok');
-    loadOperatorKeys();
+    loadAdmin();
   } catch (e) { FW.notice(el('op-msg'), e.message); }
 };
 
