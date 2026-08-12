@@ -48,6 +48,8 @@ class Provider:
     keyless: bool = False  # public endpoint that needs no credential at all
     chat_path: str = "/chat/completions"
     speed_score: float = 0.7
+    rpm: int = 0
+    daily_cap: int = 0
     requires: list[str] = field(default_factory=list)
     discovery: str | None = None
     extra_headers: dict[str, str] = field(default_factory=dict)
@@ -69,6 +71,8 @@ class Provider:
             keyless=bool(raw.get("keyless", False)),
             chat_path=raw.get("chat_path", "/chat/completions"),
             speed_score=float(raw.get("speed_score", 0.7)),
+            rpm=int(raw.get("rpm", 0)),
+            daily_cap=int(raw.get("daily_cap", 0)),
             requires=list(raw.get("requires", [])),
             discovery=raw.get("discovery"),
             extra_headers=dict(raw.get("extra_headers", {})),

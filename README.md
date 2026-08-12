@@ -274,7 +274,8 @@ Everything is optional except `FREEWAI_SECRET` in production. Copy `.env.example
 | `FREEWAI_MAX_FAILOVER` | `4` | Max backends tried per request |
 | `FREEWAI_HEALTH_INTERVAL` | `300` | Seconds between health sweeps (`0` disables) |
 | `FREEWAI_DISCOVERY_INTERVAL` | `3600` | Seconds between discovery runs (`0` disables) |
-| `FREEWAI_REQUEST_TIMEOUT` | `120` | Upstream timeout, seconds |
+| `FREEWAI_REQUEST_TIMEOUT` | `60` | Upstream read timeout, seconds |
+| `FREEWAI_CONNECT_TIMEOUT` | `8` | Upstream *connect* timeout, seconds (fail-fast on dead/hung providers) |
 | `FREEWAI_KEY_<PROVIDER>` | — | Shared key(s), comma-separated for rotation |
 
 Changing `FREEWAI_SECRET` invalidates all sessions and makes stored BYOK keys undecryptable.

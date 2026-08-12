@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from freewai.registry import STATUS_DEGRADED, STATUS_HEALTHY, registry
-from freewai.router import NoRouteError, score_endpoint, select_endpoints
+from freewai.router import (
+    NoRouteError,
+    _daily_load_factor,
+    _record_daily_use,
+    score_endpoint,
+    select_endpoints,
+)
 from freewai.schemas import ChatCompletionRequest
 
 
@@ -206,3 +212,31 @@ def test_prompt_token_estimate_scales_with_length():
     short = make_req(messages=[{"role": "user", "content": "hi"}])
     long = make_req(messages=[{"role": "user", "content": "x" * 40000}])
     assert long.approx_prompt_tokens() > short.approx_prompt_tokens() * 100
+
+
+def test_daily_load_factor_penalizes_near_cap_providers():
+    # gemini has a documented daily_cap (1500) — at 0 usage load factor is 1.0.
+    assert _daily_load_factor("gemini") == 1.0
+    _record_daily_use("gemini", 1500)  # fully exhausted
+    # exhausted but floored at 0.2 so it's deprioritized, never excluded.
+    assert _daily_load_factor("gemini") == 0.2
+    # cerebras daily_cap == 0 (token-based) is never penalized.
+    assert _daily_load_factor("cerebras") == 1.0
+
+
+def test_score_endpoint_deprioritizes_exhausted_provider():
+    from freewai.router import _daily_usage, _daily_window_day
+    import datetime
+
+    # Reset the module-global daily tracker so this test is order-independent.
+    _daily_usage.clear()
+    _daily_window_day[0] = datetime.date.today().toordinal()
+
+    gem = registry.get("gemini/gemini-2.5-flash")
+    if gem is None:
+        pytest.skip("catalog models not present")
+    base_gem = score_endpoint(gem, "quality")
+    _record_daily_use("gemini", 1500)  # exhaust gemini
+    exhausted_gem = score_endpoint(gem, "quality")
+    assert exhausted_gem < base_gem  # daily load pulled its score down
+

@@ -117,6 +117,9 @@ def score_endpoint(ep: Endpoint, prefer: str = "quality") -> float:
         base *= 0.6
     elif ep.status == STATUS_UNKNOWN:
         base *= 0.92  # untested endpoints are slightly discounted, not excluded
+    # Deprioritize providers near their free-tier daily cap so we don't pile 429s on
+    # an already-exhausted endpoint.
+    base *= _daily_load_factor(ep.provider)
     return base
 
 
@@ -262,8 +265,12 @@ _client: httpx.AsyncClient | None = None
 def get_client() -> httpx.AsyncClient:
     global _client
     if _client is None or _client.is_closed:
+        settings = get_settings()
+        # Split into a short connect timeout (so a dead/hung upstream fails fast and
+        # triggers failover) and the configured overall read timeout.
+        connect = min(settings.connect_timeout, settings.request_timeout)
         _client = httpx.AsyncClient(
-            timeout=httpx.Timeout(get_settings().request_timeout),
+            timeout=httpx.Timeout(settings.request_timeout, connect=connect),
             limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
             follow_redirects=True,
         )
@@ -275,6 +282,36 @@ async def close_client() -> None:
     if _client is not None and not _client.is_closed:
         await _client.aclose()
     _client = None
+
+
+# Per-provider daily request usage (in-memory, resets at local midnight). Used to
+# steer traffic away from providers that are approaching their free-tier daily cap so
+# we don't pile 429s onto an already-exhausted provider.
+_daily_usage: dict[str, int] = {}
+_daily_window_day: list[int] = [0]
+
+
+def _record_daily_use(provider: str, n: int = 1) -> None:
+    import datetime
+
+    today = datetime.date.today().toordinal()
+    if _daily_window_day[0] != today:
+        _daily_usage.clear()
+        _daily_window_day[0] = today
+    _daily_usage[provider] = _daily_usage.get(provider, 0) + n
+
+
+def _daily_load_factor(provider: str) -> float:
+    """1.0 = no load, ->0 as the provider approaches its documented daily cap.
+
+    Providers with daily_cap == 0 (credit/quota based) are not penalized here.
+    """
+    prov = registry.providers.get(provider)
+    cap = prov.daily_cap if prov else 0
+    if not cap:
+        return 1.0
+    used = _daily_usage.get(provider, 0)
+    return max(0.2, 1.0 - (used / cap))
 
 
 def _handle_failure(ep: Endpoint, cred: Credential, err: ProviderError) -> None:
@@ -320,6 +357,7 @@ async def route_chat(req: ChatCompletionRequest, user_id: str | None) -> RouteRe
                     raise NoRouteError(err.message, attempts, status=err.status) from err
                 continue
             registry.record_result(ep.id, ok=True, latency_ms=latency_ms)
+            _record_daily_use(ep.provider)
             return RouteResult(ep, cred, data, latency_ms, attempts)
 
     raise NoRouteError(
@@ -362,6 +400,7 @@ async def route_chat_stream(
                         first_chunk_sent = True
                         latency = int((time.perf_counter() - started) * 1000)
                         registry.record_result(ep.id, ok=True, latency_ms=latency)
+                        _record_daily_use(ep.provider)
                     yield ep, chunk
             except ProviderError as err:
                 if first_chunk_sent:

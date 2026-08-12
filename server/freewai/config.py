@@ -95,6 +95,7 @@ class Settings:
     rpm_limit: int
     max_failover: int
     request_timeout: int
+    connect_timeout: int
 
     health_interval: int
     discovery_interval: int
@@ -161,7 +162,8 @@ def get_settings() -> Settings:
         default_monthly_limit=_env_int("FREEWAI_DEFAULT_MONTHLY_LIMIT", 10000),
         rpm_limit=_env_int("FREEWAI_RPM_LIMIT", 20),
         max_failover=_env_int("FREEWAI_MAX_FAILOVER", 4),
-        request_timeout=_env_int("FREEWAI_REQUEST_TIMEOUT", 120),
+        request_timeout=_env_int("FREEWAI_REQUEST_TIMEOUT", 60),
+        connect_timeout=_env_int("FREEWAI_CONNECT_TIMEOUT", 8),
         health_interval=_env_int("FREEWAI_HEALTH_INTERVAL", 180),
         discovery_interval=_env_int("FREEWAI_DISCOVERY_INTERVAL", 3600),
         shared_keys=shared_keys,
