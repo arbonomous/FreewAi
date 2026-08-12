@@ -28,6 +28,7 @@ from .config import get_settings
 from .keypool import key_pool
 from .registry import STATUS_HEALTHY, STATUS_UNCONFIGURED, registry
 from .router import NoRouteError, close_client, route_chat, route_chat_stream
+from . import router
 from .schemas import (
     ChatCompletionRequest,
     ModelCard,
@@ -395,6 +396,51 @@ async def providers() -> dict[str, Any]:
             }
             for p in registry.providers.values()
         ]
+    }
+
+
+@app.get("/v1/capacity")
+async def capacity() -> dict[str, Any]:
+    """Live free-tier capacity across every provider — the honest answer to
+    'how do I know I'll never be charged?'. No paid tier is ever counted.
+
+    daily_cap/rpm come from the catalog (documented free-tier limits); `used`
+    is the in-memory daily request count from the router. `exhausted` flips when
+    a provider has hit its documented daily cap (it's then deprioritized by routing).
+    """
+    settings = get_settings()
+    from .operator_keys import operator_store
+    used = router.daily_usage_snapshot()
+    providers = []
+    total_daily_cap = 0
+    for p in registry.providers.values():
+        cap = p.daily_cap
+        prov_used = used.get(p.name, 0)
+        remaining = max(0, cap - prov_used) if cap else None
+        providers.append(
+            {
+                "name": p.name,
+                "label": p.label,
+                "daily_cap": cap,
+                "rpm": p.rpm,
+                "used_today": prov_used,
+                "remaining_today": remaining,
+                "exhausted": bool(cap and prov_used >= cap),
+                "free_tier": p.free_tier,
+                "signup_url": p.signup_url,
+            }
+        )
+        if cap:
+            total_daily_cap += cap
+    configured = sorted(operator_store.configured_providers())
+    return {
+        "allow_paid": settings.allow_paid,
+        "guarantee": "FREE_ONLY" if not settings.allow_paid else "PAID_ALLOWED",
+        "providers": providers,
+        "configured_providers": configured,
+        "configured_count": len(configured),
+        "total_free_daily_cap": total_daily_cap,
+        "exhausted_providers": [p["name"] for p in providers if p["exhausted"]],
     }
 
 
@@ -825,6 +871,11 @@ async def models_page() -> FileResponse:
 @app.get("/builder", include_in_schema=False)
 async def builder_page() -> FileResponse:
     return _serve("builder.html")
+
+
+@app.get("/capacity", include_in_schema=False)
+async def capacity_page() -> FileResponse:
+    return _serve("capacity.html")
 
 
 @app.get("/app.css", include_in_schema=False)

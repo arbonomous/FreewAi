@@ -83,3 +83,18 @@ const FW = {
 };
 
 window.FW = FW;
+
+// Uniformly add the "Free Capacity" link to every page nav (keeps navs in sync
+// without editing each HTML file separately). Idempotent.
+(function injectCapacityNav() {
+  const href = "/capacity";
+  document.querySelectorAll(".links, .nav").forEach((nav) => {
+    if (nav.querySelector(`a[href="${href}"]`)) return;
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = "Free Capacity";
+    if (location.pathname === href) link.className = "active";
+    // Insert before the GitHub/API/Admin trailing links or at the end.
+    nav.appendChild(link);
+  });
+})();

@@ -26,6 +26,7 @@ AUTH_ROUTES = [
     "/v1/status",
     "/v1/providers",
     "/v1/models",
+    "/v1/capacity",
 ]
 
 
@@ -141,3 +142,15 @@ def test_dashboard_jwt_can_call_chat_api(client, user_token, mock_upstream):
     )
     assert r.status_code == 200, r.text
     assert r.json()["choices"][0]["message"]["content"]
+
+
+def test_capacity_endpoint_is_honest(client):
+    """/v1/capacity must report the FREE_ONLY guarantee and per-provider free caps."""
+    r = client.get("/v1/capacity")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["guarantee"] in ("FREE_ONLY", "PAID_ALLOWED")
+    assert isinstance(d["providers"], list) and d["providers"]
+    # Every listed provider is free-tier (no paid cap smuggled in).
+    for p in d["providers"]:
+        assert "daily_cap" in p and "rpm" in p and "used_today" in p

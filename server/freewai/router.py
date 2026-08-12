@@ -349,6 +349,11 @@ def _daily_load_factor(provider: str) -> float:
     return max(0.2, 1.0 - (used / cap))
 
 
+def daily_usage_snapshot() -> dict[str, int]:
+    """Current in-memory per-provider daily request counts (for the capacity view)."""
+    return dict(_daily_usage)
+
+
 def _handle_failure(ep: Endpoint, cred: Credential, err: ProviderError) -> None:
     if err.status == 429:
         registry.mark_rate_limited(ep.id, err.retry_after or 60)

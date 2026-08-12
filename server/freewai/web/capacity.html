@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Capacity — FreewAI</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="page">
+  <header class="topbar">
+    <div class="brand">⚡ FreewAI</div>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/models">Models</a>
+      <a href="/builder">Builder</a>
+      <a href="/capacity" class="active">Free Capacity</a>
+      <a href="/docs">Docs</a>
+      <a href="/admin">Admin</a>
+    </nav>
+    <div class="nav-right" id="navRight"></div>
+  </header>
+
+  <main class="container" style="max-width: 980px;">
+    <h1 style="margin-top: .5rem;">Free Capacity</h1>
+    <p class="muted" id="subhead">
+      Live free-tier budget across every provider. This is the honest answer to
+      <em>“how do I know I'll never be charged?”</em> — every request FreewAI serves
+      comes from a free tier, and paid models are hard-blocked in code.
+    </p>
+
+    <div id="guarantee" class="card" style="margin: 1rem 0;"></div>
+
+    <div id="summary" class="grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 1.2rem;"></div>
+
+    <h2 style="font-size: 1.05rem;">Per-provider free tiers</h2>
+    <div id="providers" class="card" style="padding: .25rem;"></div>
+    <p class="muted" style="margin-top: .75rem; font-size: .85rem;">
+      Limits are the <strong>documented</strong> free-tier caps from each provider (daily request
+      caps / requests-per-minute). “Used today” is this gateway instance's live count and resets at
+      local midnight. Providers that hit their cap are automatically deprioritized by the router so
+      you don't pile up 429s.
+    </p>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const fmt = (n) => (n == null ? "∞" : n.toLocaleString());
+
+      function render(data) {
+        const free = data.guarantee === "FREE_ONLY";
+        $("guarantee").innerHTML = free
+          ? `<div style="display:flex; gap:.6rem; align-items:center;">
+               <span style="font-size:1.6rem;">🛡️</span>
+               <div><strong>FREE_ONLY is enforced.</strong> Paid models are blocked at the code level
+               (<code>FREEWAI_ALLOW_PAID=false</code>). You can never be charged a dime through this gateway.</div>
+             </div>`
+          : `<div style="display:flex; gap:.6rem; align-items:center;">
+               <span style="font-size:1.6rem;">⚠️</span>
+               <div><strong>Paid models are allowed</strong> on this instance
+               (<code>FREEWAI_ALLOW_PAID=true</code>). Set it to false to guarantee zero cost.</div>
+             </div>`;
+
+        $("summary").innerHTML = [
+          ["Configured providers", data.configured_count + " / " + data.providers.length],
+          ["Free daily cap (sum)", fmt(data.total_free_daily_cap) + " req"],
+          ["Exhausted now", data.exhausted_providers.length ? data.exhausted_providers.join(", ") : "none"],
+        ].map(([k, v]) =>
+          `<div class="card" style="padding:.9rem;"><div class="metric-label">${k}</div>
+           <div class="metric-value">${v}</div></div>`
+        ).join("");
+
+        const rows = data.providers
+          .slice()
+          .sort((a, b) => (b.daily_cap || 1e9) - (a.daily_cap || 1e9))
+          .map((p) => {
+            const cfg = data.configured_providers.includes(p.name);
+            const pct = p.daily_cap ? Math.min(100, Math.round((p.used_today / p.daily_cap) * 100)) : 0;
+            const bar = p.daily_cap
+              ? `<div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>`
+              : `<div class="muted" style="font-size:.8rem;">no daily cap (rate-limited)</div>`;
+            const tag = p.exhausted
+              ? `<span class="tag shared">exhausted</span>`
+              : (cfg ? `<span class="tag ai">configured</span>` : `<span class="tag">not configured</span>`);
+            return `<div style="padding:.7rem .8rem; border-bottom:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>${p.label}</strong> ${tag}
+              </div>
+              <div class="muted" style="font-size:.8rem; margin:.2rem 0 .4rem;">
+                ${fmt(p.daily_cap)} req/day · ${fmt(p.rpm)} rpm · used today ${fmt(p.used_today)} ·
+                ${p.remaining_today == null ? "uncapped" : fmt(p.remaining_today) + " left"}
+              </div>
+              ${bar}
+            </div>`;
+          }).join("");
+        $("providers").innerHTML = rows;
+      }
+
+      fetch("/v1/capacity")
+        .then((r) => r.json())
+        .then(render)
+        .catch(() => { $("subhead").textContent = "Could not load capacity data."; });
+    })();
+  </script>
+</body>
+</html>
