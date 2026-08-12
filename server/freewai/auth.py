@@ -45,11 +45,18 @@ def client_ip(request: Request) -> str:
 
 
 def authenticate_request(request: Request, authorization: str | None) -> Principal:
-    """Resolve the caller. Raises 401 if anonymous access is disabled."""
+    """Resolve the caller. Accepts an `fw-` API key OR a dashboard session JWT.
+
+    Both the OpenAI-compatible API and the dashboard share one identity system,
+    so a user logged into the dashboard can also call the API with the same
+    session token (and vice versa). Raises 401 if anonymous access is disabled
+    and no valid credential is presented.
+    """
     settings = get_settings()
     token = _bearer(authorization) or request.headers.get("x-api-key")
 
     if token:
+        # 1) API key (the primary machine-to-machine credential).
         record = accounts.lookup_api_key(token)
         if record:
             return Principal(
@@ -62,10 +69,25 @@ def authenticate_request(request: Request, authorization: str | None) -> Princip
                 rpm_limit=settings.rpm_limit,
                 email=record.get("email"),
             )
+        # 2) Dashboard session JWT (same user, same identity).
+        payload = verify_jwt(token)
+        if payload and payload.get("sub"):
+            user = accounts.get_user(payload["sub"])
+            if user:
+                return Principal(
+                    user_id=user["id"],
+                    api_key_id=None,
+                    anon=False,
+                    subject=user["id"],
+                    daily_limit=settings.default_daily_limit,
+                    monthly_limit=settings.default_monthly_limit,
+                    rpm_limit=settings.rpm_limit,
+                    email=user.get("email"),
+                )
         raise HTTPException(
             status_code=401,
             detail=error_response(
-                "Invalid FreewAI API key. Create one at /dashboard.",
+                "Invalid FreewAI API key or session. Create one at /dashboard.",
                 "authentication_error",
                 "invalid_api_key",
             ),
