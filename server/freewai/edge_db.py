@@ -93,3 +93,10 @@ def json_loads(value: str | None, default: Any) -> Any:
         return json.loads(value)
     except (TypeError, ValueError):
         return default
+
+
+def row_to_dict(row: Any) -> dict[str, Any] | None:
+    """Mirror of freewai.db.row_to_dict so the D1 adapter is a drop-in for db."""
+    if row is None:
+        return None
+    return {k: row[k] for k in row.keys()}

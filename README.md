@@ -227,22 +227,23 @@ Features (copied from the Base44 experience, adapted to run free):
 | `server/freewai/usage.py` | Quota enforcement, anonymized logging |
 | `server/freewai/security.py` | JWT, key hashing, Fernet encryption |
 | `server/freewai/catalog/*.json` | **Single source of truth** for providers and seed models |
-| `edge/src/` | Cloudflare Workers implementation of the same design |
 
-### Two deployment targets, one catalog
+### One codebase, one deploy
 
-`server/` is the reference FastAPI implementation. `edge/` is a Cloudflare Workers port that
-shares the same catalog via `npm run sync`, which regenerates `edge/src/catalog.data.js` from
-`server/freewai/catalog/*.json`. Edit the catalog once; both runtimes stay in step.
+FreewAI is a single FastAPI application in `server/freewai/`. The same code runs
+locally, on a VPS, and on Cloudflare's edge — the only difference is the storage
+backend:
 
-|  | FastAPI (`server/`) | Workers (`edge/`) |
+|  | Local / VPS | Cloudflare Workers |
 |---|---|---|
-| Storage | SQLite (WAL) | D1 + KV |
-| Health checks | asyncio background task | Cron trigger (every 10 min) |
-| Best for | local dev, VPS, Render/Fly | global edge, zero ops, $0 |
-| Discovery | full (all providers) | health sweep + OpenRouter |
+| Entry | `uvicorn freewai.app:app` (via `start.sh`) | `worker.py` (Python Workers) |
+| Storage | SQLite file (`db.py`) | D1 binding via `edge_db.py` |
+| Deploy | `bash start.sh` / Docker / Render | `wrangler deploy` (root `wrangler.toml`) |
 
----
+Because the deployed Worker wraps the *same* `freewai.app` module and swaps only
+`db.py` → `edge_db.py` (the D1 adapter), there is no second implementation to
+drift out of sync. The catalog in `catalog/*.json` is the single source of truth
+for every runtime.
 
 ## Deploy for free
 
@@ -418,7 +419,7 @@ cd edge && npm test       # 21 edge-runtime tests
 | `tests/test_accounts.py` | 26 | Auth, keys, BYOK encryption, quotas, privacy |
 | `tests/test_discovery.py` | 15 | Catalog parsers, health probes, registry merge |
 | `tests/test_operator_keys.py` | 10 | Runtime operator keys, secret persistence, routing |
-| `edge/test/edge.test.mjs` | 21 | Worker crypto, catalog, routing, payload shaping |
+| `tests/test_builder.py` | 14 | HTML parsing, generate/refine, app persistence, sharing |
 | `scripts/verify_live.py` | 45 | Real HTTP against a running server |
 
 Upstream calls are mocked at the transport layer (`httpx.MockTransport`), so the full stack —

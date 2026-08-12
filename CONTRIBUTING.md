@@ -127,9 +127,13 @@ bash build.sh check    # lint + format + test
 | New adapter | A test in `tests/test_discovery.py` covering the parser |
 | Routing logic | A test in `tests/test_routing.py` |
 | API surface | A test in `tests/test_api.py`, plus a check in `scripts/verify_live.py` |
-| Edge runtime | A test in `edge/test/edge.test.mjs` |
+| Builder feature | A test in `tests/test_builder.py` |
 
 Upstream HTTP is mocked with `httpx.MockTransport` — never call a real provider from a test.
+
+> **One codebase.** The same `server/freewai/` app runs locally and on Cloudflare
+> Workers (via `worker.py` + `edge_db.py`). There is no separate edge runtime to
+> test — the Python test suite covers both.
 
 ## Reporting a dead provider
 
