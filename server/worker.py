@@ -21,7 +21,7 @@ async def _apply_schema(d1) -> None:
     """Idempotently create the D1 tables (mirrors schema.sql)."""
     import pathlib
 
-    schema = pathlib.Path(__file__).resolve().parent / "schema.sql"
+    schema = pathlib.Path(__file__).resolve().parent / "freewai" / "schema.sql"
     # D1 executes multiple statements when separated by semicolons via exec().
     await d1.exec(schema.read_text(encoding="utf-8"))
 

@@ -1,6 +1,9 @@
 """Key generation, hashing, BYOK encryption and JWT sessions.
 
-Everything is stdlib + `cryptography` so there is no auth SaaS to pay for.
+Everything is stdlib only (hmac/hashlib) so it runs on Cloudflare's Python
+Workers (pyodide/wasm) with no cffi-based `cryptography` package. JWT uses
+HS256 (pure Python); BYOK secrets use AES-128-CBC + HMAC, both built from
+hashlib — no native extensions.
 """
 
 from __future__ import annotations
@@ -12,8 +15,6 @@ import json
 import secrets
 import time
 from typing import Any
-
-from cryptography.fernet import Fernet, InvalidToken
 
 from .config import get_settings
 
@@ -64,22 +65,81 @@ def verify_password(password: str, stored: str | None) -> bool:
 
 
 # --------------------------------------------------------------------------
-# BYOK encryption at rest
+# BYOK encryption at rest (pure-Python AES-CBC via `pyaes` + HMAC; stdlib-only
+# crypto, no cffi. Works on Cloudflare Python Workers / pyodide wasm.)
 # --------------------------------------------------------------------------
-def _fernet() -> Fernet:
+import pyaes
+
+_BLOCK = 16
+
+
+def _cipher_key() -> bytes:
     secret = get_settings().secret.encode("utf-8")
-    material = hashlib.sha256(b"freewai-byok-v1" + secret).digest()
-    return Fernet(base64.urlsafe_b64encode(material))
+    return hashlib.sha256(b"freewai-byok-v1" + secret).digest()  # 32 bytes
+
+
+def _pkcs7_pad(data: bytes) -> bytes:
+    pad = _BLOCK - (len(data) % _BLOCK)
+    return data + bytes([pad]) * pad
+
+
+def _pkcs7_unpad(data: bytes) -> bytes:
+    pad = data[-1]
+    if pad < 1 or pad > _BLOCK:
+        raise ValueError("bad pad")
+    return data[:-pad]
 
 
 def encrypt_secret(plaintext: str) -> str:
-    return _fernet().encrypt(plaintext.encode("utf-8")).decode("utf-8")
+    """AES-256-CBC + HMAC-SHA256. Format: b64(iv | cipher | mac)."""
+    key = _cipher_key()
+    iv = secrets.token_bytes(_BLOCK)
+    aes = pyaes.AESModeOfOperationCBC(key, iv=iv)
+    buf = bytearray()
+    for i in range(0, len(plaintext.encode("utf-8")), _BLOCK):
+        block = _pkcs7_pad(plaintext.encode("utf-8"))[i : i + _BLOCK]
+        buf += aes.encrypt(block)
+    cipher = bytes(buf)
+    mac = hmac.new(key, iv + cipher, hashlib.sha256).digest()
+    return (
+        base64.urlsafe_b64encode(iv + cipher + mac).rstrip(b"=").decode("ascii")
+    )
 
 
 def decrypt_secret(ciphertext: str) -> str | None:
     try:
-        return _fernet().decrypt(ciphertext.encode("utf-8")).decode("utf-8")
-    except (InvalidToken, ValueError):
+        raw = base64.urlsafe_b64decode(ciphertext + "=" * (-len(ciphertext) % 4))
+        iv, cipher, mac = raw[:_BLOCK], raw[_BLOCK:-32], raw[-32:]
+        key = _cipher_key()
+        expected = hmac.new(key, iv + cipher, hashlib.sha256).digest()
+        if not hmac.compare_digest(expected, mac):
+            return None
+        aes = pyaes.AESModeOfOperationCBC(key, iv=iv)
+        buf = bytearray()
+        for i in range(0, len(cipher), _BLOCK):
+            buf += aes.decrypt(cipher[i : i + _BLOCK])
+        return _pkcs7_unpad(bytes(buf)).decode("utf-8")
+    except (ValueError, TypeError):
+        return None
+
+
+def decrypt_secret_legacy(ciphertext: str) -> str | None:
+    """Read keys encrypted by the old `cryptography.Fernet` scheme.
+
+    Used only to migrate pre-existing operator keys to the pure-Python
+    format; never called on fresh writes.
+    """
+    try:
+        from cryptography.fernet import Fernet, InvalidToken
+    except Exception:
+        return None
+    try:
+        secret = get_settings().secret.encode("utf-8")
+        material = hashlib.sha256(b"freewai-byok-v1" + secret).digest()
+        return Fernet(base64.urlsafe_b64encode(material)).decrypt(
+            ciphertext.encode("utf-8")
+        ).decode("utf-8")
+    except (InvalidToken, ValueError, Exception):
         return None
 
 

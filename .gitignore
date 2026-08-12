@@ -33,3 +33,6 @@ dist/
 *.egg-info/
 edge/public/
 edge/src/catalog.data.js
+
+# Cloudflare Python Workers build output
+python_modules/

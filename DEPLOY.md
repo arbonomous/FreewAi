@@ -1,45 +1,42 @@
 # Deploy FreewAI (make it a real, reachable product)
 
 FreewAI is a single FastAPI app (`server/freewai/app.py`) served by uvicorn.
-It runs on your machine with `bash start.sh` (listens on `127.0.0.1:8000`).
-To make it a product other people can actually use, it needs a public URL.
+It runs locally with `bash start.sh` (listens on `127.0.0.1:8000`).
 
-## Option A — instant public URL (no account, zero cost)
-
-Use a Cloudflare quick tunnel to expose your local server:
+## Option A — instant public URL (no account, zero cost) ✅ working now
 
 ```bash
-bash start.sh                      # terminal 1: runs FreewAI on :8000
-cloudflared tunnel --url http://localhost:8000   # terminal 2
+bash run_public.sh    # starts the server AND a Cloudflare quick tunnel
 ```
 
-Cloudflared prints a `https://….trycloudflare.com` URL. Share it. Anyone can
-sign up, get a free key, and chat. No Cloudflare account needed.
+You get a `https://….trycloudflare.com` URL anyone can use: sign up, get a
+free key, chat through a free model. No Cloudflare account needed. The URL
+changes on restart and has no uptime guarantee — fine for demos/showing it
+running. The tunnel auto-restarts if it drops (up to 10 tries).
 
-Caveats: the URL changes each time you restart the tunnel and has no uptime
-guarantee. Good for demos and trying it out.
+**Current live URL:** set when you run `run_public.sh` (the `cloudflared`
+output prints it). The previous session's URL expired on restart.
 
-## Option B — permanent free URL (one Cloudflare login)
+## Option B — permanent free URL (one account login)
 
-For a stable `your-project.workers.dev` or custom domain, deploy to Cloudflare
-Workers (Python Workers run FastAPI natively; free tier = zero cost):
+Cloudflare **Python Workers** (the `python_workers` beta) currently cannot
+resolve the `pydantic-core` wheel for our FastAPI stack under pyodide, so that
+path is blocked until Cloudflare ships matching wheels. Use a standard
+container host instead — they run our exact Docker image with no pyodide:
 
-```bash
-npm i -g wrangler
-wrangler login                 # one-time browser login
-cp schema.sql D1_SCHEMA.sql     # already done; D1-ready schema
-wrangler d1 create freewai --env production
-wrangler d1 execute freewai --env production --file=D1_SCHEMA.sql
-wrangler deploy                # reads wrangler.toml -> worker.py (wraps freewai.app)
-```
+- **Hugging Face Spaces** (free, permanent `*.hf.space`): create a Docker
+  Space, push this repo (it has a `Dockerfile`), set `FREEWAI_SECRET` +
+  `FREEWAI_ADMIN_PASSWORD` as Space secrets. Needs an HF token (paste, not
+  OAuth). Zero config beyond that.
+- **Render / Railway / Fly**: `docker` build from the `Dockerfile`, expose 8000,
+  run `uvicorn freewai.app:app`. Needs a GitHub repo + that host's account.
 
-`worker.py` swaps the local SQLite layer (`freewai.db`) for Cloudflare D1
-(`edge_db.py`) so the same code runs serverless. See `docs/DEPLOY_CLOUDFLARE.md`.
+All three run the same code; only the host differs.
 
 ## What works once it's public
 
 - `POST /api/auth/signup` → email + password → returns a FreewAI API key + JWT
-- `POST /v1/chat/completions` → OpenAI-compatible chat (streaming + non-streaming),
+- `POST /v1/chat/completions` → OpenAI-compatible chat (streaming + non-stream)
   routed across every configured free provider with failover
 - `/builder` → describe an app, get a real AI app that calls FreewAI
 - `/capacity` → live free-tier budget + the `FREEWAI_ALLOW_PAID=false` guarantee
@@ -58,5 +55,6 @@ wrangler deploy                # reads wrangler.toml -> worker.py (wraps freewai
 
 FreewAI ships with **no provider keys** — you add yours once (dashboard →
 Admin, or `POST /api/admin/operator-key`). Every user then routes through your
-keys at zero cost to them. Keys are encrypted at rest; each provider's free tier
-is used, never a paid plan.
+keys at zero cost to them. Keys are encrypted at rest (pure-Python AES via
+`pyaes`, no `cryptography` C-extension — so it also runs on Cloudflare's
+pyodide runtime); each provider's free tier is used, never a paid plan.

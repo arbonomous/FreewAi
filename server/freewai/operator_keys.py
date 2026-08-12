@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from . import db
 from .registry import registry
-from .security import decrypt_secret, encrypt_secret, secret_hint
+from .security import decrypt_secret, decrypt_secret_legacy, encrypt_secret, secret_hint
 
 
 @dataclass
@@ -56,6 +56,18 @@ class OperatorKeyStore:
             self._by_provider = {}
             for row in rows:
                 key = decrypt_secret(row["encrypted_key"])
+                # Migrate keys written by the old Fernet (cryptography) scheme
+                # to the pure-Python format in place, so a future read is clean.
+                if key is None:
+                    legacy = decrypt_secret_legacy(row["encrypted_key"])
+                    if legacy:
+                        encrypted = encrypt_secret(legacy)
+                        db.execute(
+                            "UPDATE operator_keys SET encrypted_key = ? WHERE provider = ? "
+                            "AND encrypted_key = ?",
+                            (encrypted, row["provider"], row["encrypted_key"]),
+                        )
+                        key = legacy
                 if key:
                     self._by_provider.setdefault(row["provider"], []).append(key)
 
