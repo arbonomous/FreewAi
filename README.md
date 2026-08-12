@@ -276,6 +276,7 @@ Everything is optional except `FREEWAI_SECRET` in production. Copy `.env.example
 | `FREEWAI_DISCOVERY_INTERVAL` | `3600` | Seconds between discovery runs (`0` disables) |
 | `FREEWAI_REQUEST_TIMEOUT` | `60` | Upstream read timeout, seconds |
 | `FREEWAI_CONNECT_TIMEOUT` | `8` | Upstream *connect* timeout, seconds (fail-fast on dead/hung providers) |
+| `FREEWAI_ALLOW_PAID` | `false` | **Cost safety switch.** When `false` (default), the gateway refuses to catalog or route any model whose tier is not `free` — it is impossible to incur provider charges. Set `true` only if you intend to permit paid providers. |
 | `FREEWAI_KEY_<PROVIDER>` | — | Shared key(s), comma-separated for rotation |
 
 Changing `FREEWAI_SECRET` invalidates all sessions and makes stored BYOK keys undecryptable.

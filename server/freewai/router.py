@@ -123,6 +123,29 @@ def score_endpoint(ep: Endpoint, prefer: str = "quality") -> float:
     return base
 
 
+def _find_blocked_paid(model: str) -> str | None:
+    """If `model` matches a known endpoint that is non-free (and thus excluded in
+    free-only mode), return its id for a clear error message; else None."""
+    if get_settings().allow_paid:
+        return None
+    model = (model or "").strip().lower()
+    if not model:
+        return None
+    with registry._lock:  # noqa: SLF001 - read-only introspection
+        for ep in registry.endpoints.values():
+            if ep.tier == "free":
+                continue
+            if (
+                ep.id.lower() == model
+                or ep.model_id.lower() == model
+                or ep.family.lower() == model
+                or model in ep.model_id.lower()
+                or model in ep.family.lower()
+            ):
+                return ep.id
+    return None
+
+
 def select_endpoints(
     req: ChatCompletionRequest, user_id: str | None, limit: int = 6
 ) -> list[Endpoint]:
@@ -141,7 +164,19 @@ def select_endpoints(
         candidates = registry.resolve(model)
 
     if not candidates:
+        # Was this request asking for a model that exists but is blocked because
+        # it isn't free? Give a clear, cost-safe message instead of "unknown".
+        if not get_settings().allow_paid:
+            blocked = _find_blocked_paid(model)
+            if blocked:
+                raise NoRouteError(
+                    f"FreewAI is in free-only mode (FREEWAI_ALLOW_PAID=false). "
+                    f"'{blocked}' is not a free-tier model and was not routed. "
+                    f"Set FREEWAI_ALLOW_PAID=true to allow paid models (this can incur cost).",
+                    status=402,
+                )
         raise NoRouteError(
+
             f"Unknown model '{model}'. Call GET /v1/models for the live list.",
             status=404,
         )

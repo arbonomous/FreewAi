@@ -148,6 +148,19 @@ class Endpoint:
 class Registry:
     """Thread-safe in-memory catalog, persisted health, hot-reloadable."""
 
+    @staticmethod
+    def _is_allowed(ep: "Endpoint") -> bool:
+        """Free-only enforcement. A model is routable only if its tier is "free",
+        unless the operator has explicitly opted into paid providers.
+
+        This is the kill-switch that guarantees the gateway can never incur cost:
+        paid models are excluded both from the catalog (ingest) and from the
+        candidate lists (read), so routing can never select them.
+        """
+        if get_settings().allow_paid:
+            return True
+        return ep.tier == "free"
+
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self.providers: dict[str, Provider] = {}
@@ -238,6 +251,10 @@ class Registry:
                 if raw.get("provider") not in self.providers:
                     continue
                 ep = self._endpoint_from_raw(raw, source="discovery")
+                # Free-only enforcement at ingest: never persist a paid model
+                # into the catalog, so it can't be routed later.
+                if not self._is_allowed(ep):
+                    continue
                 rows.append((ep.id, ep.provider, json.dumps(raw), ts, ts))
                 if ep.id not in self.endpoints:
                     self.endpoints[ep.id] = ep
@@ -353,22 +370,30 @@ class Registry:
     # -- reads ------------------------------------------------------------
     def get(self, endpoint_id: str) -> Endpoint | None:
         with self._lock:
-            return self.endpoints.get(endpoint_id)
+            ep = self.endpoints.get(endpoint_id)
+            if ep is None or not self._is_allowed(ep):
+                return None
+            return ep
 
     def all_endpoints(self) -> list[Endpoint]:
         with self._lock:
-            return list(self.endpoints.values())
+            return [e for e in self.endpoints.values() if self._is_allowed(e)]
 
     def by_family(self, family: str) -> list[Endpoint]:
         family = family.lower()
         with self._lock:
-            return [e for e in self.endpoints.values() if e.family.lower() == family]
+            return [
+                e
+                for e in self.endpoints.values()
+                if e.family.lower() == family and self._is_allowed(e)
+            ]
 
     def resolve(self, model: str) -> list[Endpoint]:
         """Turn a user-supplied model string into candidate endpoints.
 
         Accepts: exact endpoint id (`groq/llama-3.3-70b-versatile`), a family
         alias (`llama-3.3-70b`), a bare upstream model id, or "" for anything.
+        Paid models are excluded unless FREEWAI_ALLOW_PAID is set.
         """
         model = (model or "").strip()
         if not model or model.lower() in {"auto", "any", "free"}:
@@ -378,20 +403,25 @@ class Registry:
         if exact:
             return [exact]
 
-        fam = self.by_family(model)
+        fam = [e for e in self.by_family(model) if self._is_allowed(e)]
         if fam:
             return fam
 
         lowered = model.lower()
         with self._lock:
-            by_model_id = [e for e in self.endpoints.values() if e.model_id.lower() == lowered]
+            by_model_id = [
+                e
+                for e in self.endpoints.values()
+                if e.model_id.lower() == lowered and self._is_allowed(e)
+            ]
             if by_model_id:
                 return by_model_id
             # last resort: substring match so `gpt-oss` finds `gpt-oss-120b`
             return [
                 e
                 for e in self.endpoints.values()
-                if lowered in e.model_id.lower() or lowered in e.family.lower()
+                if (lowered in e.model_id.lower() or lowered in e.family.lower())
+                and self._is_allowed(e)
             ]
 
     def families(self) -> dict[str, list[Endpoint]]:

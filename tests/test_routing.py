@@ -240,3 +240,57 @@ def test_score_endpoint_deprioritizes_exhausted_provider():
     exhausted_gem = score_endpoint(gem, "quality")
     assert exhausted_gem < base_gem  # daily load pulled its score down
 
+
+def test_free_only_mode_blocks_paid_endpoints(monkeypatch):
+    from freewai.config import get_settings
+
+    # Inject a paid endpoint into the registry's raw store.
+    paid = {
+        "id": "openai/gpt-4o",
+        "provider": "openai",
+        "family": "gpt-4o",
+        "display_name": "GPT-4o (paid)",
+        "tier": "paid",
+    }
+    registry.endpoints["openai/gpt-4o"] = registry._endpoint_from_raw(paid, source="catalog")
+
+    monkeypatch.delenv("FREEWAI_ALLOW_PAID", raising=False)
+    get_settings.cache_clear()
+    assert get_settings().allow_paid is False  # default free-only
+    try:
+        # The paid endpoint must never surface through the read boundary.
+        assert registry.get("openai/gpt-4o") is None
+        assert "openai/gpt-4o" not in [e.id for e in registry.all_endpoints()]
+        assert registry.resolve("openai/gpt-4o") == []
+        # And routing must refuse it with a clear free-only error.
+        with pytest.raises(NoRouteError) as exc:
+            select_endpoints(make_req(model="openai/gpt-4o"), user_id=None)
+        assert "free-only" in exc.value.message.lower()
+        assert exc.value.status == 402
+    finally:
+        registry.endpoints.pop("openai/gpt-4o", None)
+
+
+def test_allow_paid_can_route_when_explicitly_enabled(monkeypatch):
+    from freewai.config import get_settings
+
+    paid = {
+        "id": "openai/gpt-4o",
+        "provider": "openai",
+        "family": "gpt-4o",
+        "display_name": "GPT-4o (paid)",
+        "tier": "paid",
+    }
+    registry.endpoints["openai/gpt-4o"] = registry._endpoint_from_raw(paid, source="catalog")
+
+    monkeypatch.setenv("FREEWAI_ALLOW_PAID", "true")
+    get_settings.cache_clear()
+    assert get_settings().allow_paid is True
+    try:
+        assert registry.get("openai/gpt-4o") is not None
+        assert registry.resolve("openai/gpt-4o") != []
+    finally:
+        registry.endpoints.pop("openai/gpt-4o", None)
+        monkeypatch.delenv("FREEWAI_ALLOW_PAID", raising=False)
+        get_settings.cache_clear()
+
