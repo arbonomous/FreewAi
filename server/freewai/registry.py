@@ -50,6 +50,7 @@ class Provider:
     speed_score: float = 0.7
     rpm: int = 0
     daily_cap: int = 0
+    cap_basis: str = ""  # how daily_cap was derived (honest provenance for the capacity view)
     requires: list[str] = field(default_factory=list)
     discovery: str | None = None
     extra_headers: dict[str, str] = field(default_factory=dict)
@@ -73,6 +74,7 @@ class Provider:
             speed_score=float(raw.get("speed_score", 0.7)),
             rpm=int(raw.get("rpm", 0)),
             daily_cap=int(raw.get("daily_cap", 0)),
+            cap_basis=raw.get("cap_basis", ""),
             requires=list(raw.get("requires", [])),
             discovery=raw.get("discovery"),
             extra_headers=dict(raw.get("extra_headers", {})),

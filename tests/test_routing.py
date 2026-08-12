@@ -215,12 +215,18 @@ def test_prompt_token_estimate_scales_with_length():
 
 
 def test_daily_load_factor_penalizes_near_cap_providers():
+    # Reset the module-global daily tracker so this test is order-independent.
+    from freewai.router import _daily_usage, _daily_window_day
+    import datetime
+    _daily_usage.clear()
+    _daily_window_day[0] = datetime.date.today().toordinal()
+
     # gemini has a documented daily_cap (1500) — at 0 usage load factor is 1.0.
     assert _daily_load_factor("gemini") == 1.0
     _record_daily_use("gemini", 1500)  # fully exhausted
     # exhausted but floored at 0.2 so it's deprioritized, never excluded.
     assert _daily_load_factor("gemini") == 0.2
-    # cerebras daily_cap == 0 (token-based) is never penalized.
+    # cerebras now has a daily_cap estimate (1000) but at 0 usage is unpenalized.
     assert _daily_load_factor("cerebras") == 1.0
 
 

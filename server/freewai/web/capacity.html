@@ -92,6 +92,7 @@
                 ${fmt(p.daily_cap)} req/day · ${fmt(p.rpm)} rpm · used today ${fmt(p.used_today)} ·
                 ${p.remaining_today == null ? "uncapped" : fmt(p.remaining_today) + " left"}
               </div>
+              ${p.cap_basis ? `<div class="muted" style="font-size:.72rem; opacity:.7;">basis: ${FW.escape(p.cap_basis)}</div>` : ""}
               ${bar}
             </div>`;
           }).join("");

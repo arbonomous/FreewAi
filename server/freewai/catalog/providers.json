@@ -1,5 +1,5 @@
 {
-  "$comment": "Provider definitions. Add a new free provider by appending an entry here — see docs/ADDING_PROVIDERS.md. rpm = free-tier requests/minute, daily_cap = free-tier daily request ceiling (0 = credits/quota-based, not a fixed request count).",
+  "$comment": "Provider definitions. Add a new free provider by appending an entry here — see docs/ADDING_PROVIDERS.md. rpm = free-tier requests/minute, daily_cap = ESTIMATED free-tier daily request ceiling derived from each provider's documented token/credit budget (0 = credit/quota-based with no fixed request count). caps are conservative estimates, not hard SLAs — see cap_basis on each entry. Last audited 2026-08.",
   "providers": {
     "groq": {
       "label": "Groq",
@@ -14,6 +14,7 @@
       "speed_score": 0.98,
       "rpm": 30,
       "daily_cap": 1000,
+      "cap_basis": "documented ~1,000 requests/day",
       "discovery": "openai_models"
     },
     "cerebras": {
@@ -28,7 +29,8 @@
       "shared_ok": true,
       "speed_score": 1.0,
       "rpm": 30,
-      "daily_cap": 0,
+      "daily_cap": 1000,
+      "cap_basis": "~1M tokens/day ÷ ~1K tokens/request",
       "discovery": "openai_models"
     },
     "gemini": {
@@ -45,6 +47,7 @@
       "speed_score": 0.85,
       "rpm": 15,
       "daily_cap": 1500,
+      "cap_basis": "documented ~1,500 requests/day",
       "discovery": "gemini_models"
     },
     "mistral": {
@@ -54,12 +57,13 @@
       "models_url": "https://api.mistral.ai/v1/models",
       "auth": "bearer",
       "signup_url": "https://console.mistral.ai",
-      "free_tier": "Free 'Experiment' tier after phone verification (credit-based).",
+      "free_tier": "Free 'Experiment' tier (~1B tokens/month) after signup, rate-limited. Data-sharing terms apply.",
       "tos_note": "Free tier requires accepting data-sharing terms on the account.",
       "shared_ok": false,
       "speed_score": 0.8,
       "rpm": 10,
-      "daily_cap": 0,
+      "daily_cap": 1000,
+      "cap_basis": "~1B tokens/month experiment tier ÷ ~1K tokens/request",
       "discovery": "openai_models"
     },
     "openrouter": {
@@ -75,6 +79,7 @@
       "speed_score": 0.75,
       "rpm": 20,
       "daily_cap": 200,
+      "cap_basis": "documented ~200 requests/day (:free)",
       "discovery": "openrouter_free",
       "extra_headers": {
         "HTTP-Referer": "https://github.com/freewai/freewai",
@@ -92,7 +97,8 @@
       "shared_ok": true,
       "speed_score": 0.72,
       "rpm": 0,
-      "daily_cap": 0,
+      "daily_cap": 50,
+      "cap_basis": "10,000 Neurons/day (compute, not requests) — conservative request estimate",
       "requires": ["account_id"],
       "discovery": null
     },
@@ -103,12 +109,13 @@
       "models_url": "https://router.huggingface.co/v1/models",
       "auth": "bearer",
       "signup_url": "https://huggingface.co/settings/tokens",
-      "free_tier": "Monthly free inference credits per account.",
+      "free_tier": "Rate-limited free Inference tier (~hundreds of RPM per model); monthly credits per account.",
       "tos_note": "Credits are per-account; shared hosting exhausts them quickly.",
       "shared_ok": false,
       "speed_score": 0.6,
       "rpm": 10,
-      "daily_cap": 0,
+      "daily_cap": 500,
+      "cap_basis": "rate-limited free tier, ~hundreds RPM/model — conservative request estimate",
       "discovery": "openai_models"
     },
     "nvidia": {
@@ -118,12 +125,13 @@
       "models_url": "https://integrate.api.nvidia.com/v1/models",
       "auth": "bearer",
       "signup_url": "https://build.nvidia.com",
-      "free_tier": "Free API credits for developers on build.nvidia.com (per-model, finite).",
+      "free_tier": "Free API tier ~40 RPM on build.nvidia.com (per-model, finite credits).",
       "tos_note": "Credits are per-account and finite. Free chat endpoint is frequently rate-limited / flaky.",
       "shared_ok": false,
       "speed_score": 0.7,
-      "rpm": 10,
-      "daily_cap": 0,
+      "rpm": 40,
+      "daily_cap": 2000,
+      "cap_basis": "~40 RPM documented free tier — conservative daily request estimate",
       "discovery": "openai_models"
     },
     "scaleway": {
@@ -138,7 +146,8 @@
       "shared_ok": false,
       "speed_score": 0.7,
       "rpm": 10,
-      "daily_cap": 0,
+      "daily_cap": 300,
+      "cap_basis": "free beta, per-minute token limits — conservative request estimate",
       "discovery": "openai_models"
     },
     "cohere": {
@@ -153,7 +162,8 @@
       "shared_ok": false,
       "speed_score": 0.65,
       "rpm": 5,
-      "daily_cap": 0,
+      "daily_cap": 200,
+      "cap_basis": "rate-limited trial key — conservative request estimate",
       "discovery": "openai_models"
     }
   }

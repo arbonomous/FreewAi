@@ -427,6 +427,7 @@ async def capacity() -> dict[str, Any]:
                 "remaining_today": remaining,
                 "exhausted": bool(cap and prov_used >= cap),
                 "free_tier": p.free_tier,
+                "cap_basis": p.cap_basis,
                 "signup_url": p.signup_url,
             }
         )
