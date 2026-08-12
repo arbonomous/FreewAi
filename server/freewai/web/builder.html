@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FreewAI Builder</title>
+  <link rel="stylesheet" href="/app.css" />
+  <style>
+    .builder { display: grid; grid-template-columns: 380px 1fr; gap: 0; height: calc(100vh - 58px); }
+    .builder .panel { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
+    .builder .chat { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .msg { max-width: 92%; padding: 10px 13px; border-radius: 12px; line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: var(--accent-dim); color: #06231f; font-weight: 500; }
+    .msg.bot { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); }
+    .msg.bot.err { border-color: var(--red); color: var(--red); }
+    .composer { border-top: 1px solid var(--border); padding: 12px; display: flex; gap: 8px; background: var(--surface); }
+    .composer textarea { flex: 1; resize: none; height: 44px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; font: inherit; }
+    .preview-wrap { display: flex; flex-direction: column; min-height: 0; background: #fff; }
+    .preview-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface);
+      border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    .preview-bar .spacer { margin-left: auto; }
+    .preview-bar a, .preview-bar button { font-size: 13px; }
+    #preview { flex: 1; width: 100%; border: none; background: #fff; }
+    .ph { color: var(--muted); text-align: center; margin: auto; max-width: 320px; padding: 20px; }
+    .hint { font-size: 12px; color: var(--muted); padding: 0 18px 8px; }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+<nav><div class="wrap">
+  <div class="brand">Free<span>wAI</span></div>
+  <div class="links">
+    <a href="/dashboard">Dashboard</a>
+    <a href="/models">Models</a>
+    <a href="/builder" class="active">Builder</a>
+    <a href="/docs">Docs</a>
+    <a href="#" id="logout">Sign out</a>
+  </div>
+</div></nav>
+
+<div class="builder">
+  <div class="panel">
+    <div class="hint">Describe an app. FreewAI builds it with a free model and shows a live preview. Keep refining in plain language.</div>
+    <div class="chat" id="chat">
+      <div class="msg bot">👋 I'm the FreewAI Builder. Tell me what to build — e.g. <em>"a tip calculator with a slider"</em> or <em>"a Pomodoro timer"</em>.</div>
+    </div>
+    <div class="composer">
+      <textarea id="input" placeholder="Describe the app or a change…"></textarea>
+      <button class="btn" id="send">Build</button>
+    </div>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="preview-bar">
+      <span id="status">No app yet</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="download">Download .html</button>
+      <button class="btn small" id="new">New</button>
+    </div>
+    <iframe id="preview" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <div class="ph" id="placeholder">Your generated app will appear here.</div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+(function () {
+  if (!FW.requireAuth()) return;
+  let currentHtml = "";
+  const chat = document.getElementById("chat");
+  const input = document.getElementById("input");
+  const statusEl = document.getElementById("status");
+  const preview = document.getElementById("preview");
+  const placeholder = document.getElementById("placeholder");
+
+  function addMsg(text, who, isErr) {
+    const div = document.createElement("div");
+    div.className = "msg " + who + (isErr ? " err" : "");
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+  }
+
+  function render(html) {
+    currentHtml = html;
+    placeholder.style.display = "none";
+    preview.srcdoc = html;
+    statusEl.textContent = "App ready — refine it below";
+  }
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    addMsg(text, "user");
+    const isRefine = !!currentHtml;
+    const btn = document.getElementById("send");
+    btn.disabled = true;
+    btn.textContent = "Working…";
+    statusEl.textContent = isRefine ? "Refining…" : "Generating…";
+    try {
+      const data = await FW.api(isRefine ? "/api/builder/refine" : "/api/builder/generate", {
+        method: "POST",
+        body: JSON.stringify(isRefine ? { prompt: text, html: currentHtml } : { prompt: text }),
+      });
+      if (data.ok && data.html) {
+        render(data.html);
+        addMsg(isRefine ? "Updated the app ✓" : "Built it! Preview is on the right →", "bot");
+      } else {
+        addMsg(data.error || "The model didn't return valid HTML. Try rephrasing.", "bot", true);
+        statusEl.textContent = "Generation failed — try again";
+      }
+    } catch (e) {
+      addMsg(e.message || "Request failed", "bot", true);
+      statusEl.textContent = "Error";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Build";
+    }
+  }
+
+  document.getElementById("send").addEventListener("click", send);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  document.getElementById("logout").addEventListener("click", (e) => {
+    e.preventDefault(); FW.token = ""; location.href = "/";
+  });
+  document.getElementById("new").addEventListener("click", () => {
+    currentHtml = ""; preview.srcdoc = ""; placeholder.style.display = "";
+    statusEl.textContent = "No app yet"; chat.innerHTML = "";
+    addMsg("New project. What should I build?", "bot");
+  });
+  document.getElementById("download").addEventListener("click", () => {
+    if (!currentHtml) return;
+    const blob = new Blob([currentHtml], { type: "text/html" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "freewai-app.html";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+})();
+</script>
+</body>
+</html>

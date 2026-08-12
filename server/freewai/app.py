@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel
 
 from . import accounts, db, health, usage
 from .auth import (
@@ -21,6 +22,7 @@ from .auth import (
     enforce_quota,
     require_principal,
 )
+from .builder import generate as builder_generate, refine as builder_refine
 from .config import get_settings
 from .keypool import key_pool
 from .registry import STATUS_HEALTHY, STATUS_UNCONFIGURED, registry
@@ -601,6 +603,56 @@ async def admin_stats(user: dict[str, Any] = Depends(current_user)) -> dict[str,
 
 
 # ==========================================================================
+# Builder API (Base44-style in-dashboard app generator, powered by FreewAI)
+# ==========================================================================
+class BuilderRequest(BaseModel):
+    prompt: str = ""
+    html: str = ""  # current code, for refine
+
+
+@app.post("/api/builder/generate")
+async def api_builder_generate(
+    body: BuilderRequest, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    settings = get_settings()
+    enforce_quota(
+        Principal(
+            user_id=user["id"], api_key_id=None, anon=False, subject=user["id"],
+            daily_limit=settings.default_daily_limit,
+            monthly_limit=settings.default_monthly_limit,
+            rpm_limit=settings.rpm_limit, email=user.get("email"),
+        )
+    )
+    try:
+        return await builder_generate(body.prompt)
+    except ValueError as exc:
+        raise HTTPException(400, error_response(str(exc)))
+    except RuntimeError as exc:
+        raise HTTPException(502, error_response(str(exc), "upstream_error"))
+
+
+@app.post("/api/builder/refine")
+async def api_builder_refine(
+    body: BuilderRequest, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    settings = get_settings()
+    enforce_quota(
+        Principal(
+            user_id=user["id"], api_key_id=None, anon=False, subject=user["id"],
+            daily_limit=settings.default_daily_limit,
+            monthly_limit=settings.default_monthly_limit,
+            rpm_limit=settings.rpm_limit, email=user.get("email"),
+        )
+    )
+    try:
+        return await builder_refine(body.html, body.prompt)
+    except ValueError as exc:
+        raise HTTPException(400, error_response(str(exc)))
+    except RuntimeError as exc:
+        raise HTTPException(502, error_response(str(exc), "upstream_error"))
+
+
+# ==========================================================================
 # Static UI
 # ==========================================================================
 def _serve(filename: str) -> FileResponse:
@@ -633,6 +685,11 @@ async def docs_page() -> FileResponse:
 @app.get("/models", include_in_schema=False)
 async def models_page() -> FileResponse:
     return _serve("models.html")
+
+
+@app.get("/builder", include_in_schema=False)
+async def builder_page() -> FileResponse:
+    return _serve("builder.html")
 
 
 @app.get("/app.css", include_in_schema=False)
