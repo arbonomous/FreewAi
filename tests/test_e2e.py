@@ -75,7 +75,12 @@ def test_builder_full_loop(client, user_token, mock_upstream):
                         "index": 0,
                         "message": {
                             "role": "assistant",
-                            "content": "```html\n<!DOCTYPE html><html><body>Counter</body></html>\n```",
+                            "content": (
+                                "```html\n<!DOCTYPE html><html><head><title>C</title></head>"
+                                "<body>Counter <script src=\"/builder-runtime.js\"></script>"
+                                "<script>freewai.chat({messages:[{role:'user',content:'hi'}]})"
+                                "</script></body></html>\n```"
+                            ),
                         },
                         "finish_reason": "stop",
                     }

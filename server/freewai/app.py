@@ -738,12 +738,53 @@ async def shared_app(share_id: str) -> FileResponse:
     app = apps.get_public_app(share_id)
     if not app:
         raise HTTPException(404, error_response("Shared app not found."))
+    # Mint a scoped token so the shared app can call the gateway (streaming chat,
+    # store) under the owner's identity/quota — without exposing the owner's
+    # session or a raw API key in the served HTML.
+    scoped = create_jwt({"sub": app["user_id"], "app": app["id"], "scope": "app"})
+    html = app["html"]
+    token_script = f'<script>window.__FREEWAI_TOKEN__={json.dumps(scoped)!r};</script>'
+    if "<head" in html:
+        html = html.replace("<head>", "<head>" + token_script, 1)
+    else:
+        html = token_script + html
     # Serve the user's HTML from a temp file so we never trust it as a route.
     import tempfile
 
     path = Path(tempfile.gettempdir()) / f"freewai_app_{share_id}.html"
-    path.write_text(app["html"], encoding="utf-8")
+    path.write_text(html, encoding="utf-8")
     return FileResponse(path, media_type="text/html")
+
+
+# Builder runtime (window.freewai: streaming chat + backend store) served to apps.
+@app.get("/builder-runtime.js", include_in_schema=False)
+async def builder_runtime() -> FileResponse:
+    return _serve("builder-runtime.js")
+
+
+class AppDataBody(BaseModel):
+    value: Any
+
+
+# Per-app persistence. GET is safe to expose for shared apps (public state);
+# PUT requires the app owner so strangers can't overwrite shared app data.
+@app.get("/api/builder/apps/{app_id}/data/{key:path}")
+async def api_builder_data_get(app_id: str, key: str) -> dict[str, Any]:
+    app = apps.get_any_app(app_id)
+    if not app:
+        raise HTTPException(404, error_response("App not found."))
+    return {"value": apps.app_get(app_id, key, "", "")}
+
+
+@app.put("/api/builder/apps/{app_id}/data/{key:path}")
+async def api_builder_data_put(
+    app_id: str, key: str, body: AppDataBody, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    app = apps.get_app(app_id, user["id"])
+    if not app:
+        raise HTTPException(404, error_response("App not found."))
+    apps.app_put(app_id, key, "", "", json.dumps(body.value))
+    return {"ok": True}
 
 
 # ==========================================================================

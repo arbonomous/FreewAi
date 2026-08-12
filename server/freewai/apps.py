@@ -39,8 +39,17 @@ def get_app(app_id: str, user_id: str) -> dict[str, Any] | None:
 
 def get_public_app(share_id: str) -> dict[str, Any] | None:
     row = db.query_one(
-        "SELECT id, title, app_type, html, share_id FROM builder_apps WHERE share_id = ?",
+        "SELECT id, title, app_type, html, share_id, user_id FROM builder_apps WHERE share_id = ?",
         (share_id,),
+    )
+    return dict(row) if row else None
+
+
+def get_any_app(app_id: str) -> dict[str, Any] | None:
+    """Public lookup by app id (used for read-only data access on shared apps)."""
+    row = db.query_one(
+        "SELECT id, title, app_type, html, share_id, user_id FROM builder_apps WHERE id = ?",
+        (app_id,),
     )
     return dict(row) if row else None
 
@@ -101,3 +110,33 @@ def delete_app(app_id: str, user_id: str) -> bool:
         "DELETE FROM builder_apps WHERE id = ? AND user_id = ?", (app_id, user_id)
     )
     return (res.rowcount or 0) > 0
+
+
+# --------------------------------------------------------------------------
+# Per-app key/value persistence (real backend storage, not localStorage)
+# --------------------------------------------------------------------------
+def app_put(app_id: str, k0: str, k1: str, k2: str, value: str) -> None:
+    db.execute(
+        "INSERT INTO builder_app_data (app_id, k0, k1, k2, value, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(app_id, k0, k1, k2) DO UPDATE SET value = excluded.value, "
+        "updated_at = excluded.updated_at",
+        (app_id, k0 or "", k1 or "", k2 or "", value, db.now()),
+    )
+
+
+def app_get(app_id: str, k0: str, k1: str, k2: str) -> str | None:
+    row = db.query_one(
+        "SELECT value FROM builder_app_data WHERE app_id = ? AND k0 = ? AND k1 = ? AND k2 = ?",
+        (app_id, k0 or "", k1 or "", k2 or ""),
+    )
+    return row["value"] if row else None
+
+
+def app_list(app_id: str, k0: str = "", k1: str = "") -> list[dict[str, Any]]:
+    rows = db.query(
+        "SELECT k0, k1, k2, value, updated_at FROM builder_app_data "
+        "WHERE app_id = ? AND k0 LIKE ? AND k1 LIKE ? ORDER BY updated_at",
+        (app_id, k0 or "", k1 or ""),
+    )
+    return [dict(r) for r in rows]

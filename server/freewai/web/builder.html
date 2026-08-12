@@ -137,10 +137,18 @@
     chat.scrollTop = chat.scrollHeight;
     return div;
   }
+  function withRuntime(html) {
+    // Inject the live session token + app id so the generated app can call
+    // FreewAI for real (streaming chat + store) without baking a credential
+    // into the stored HTML.
+    const script = `<script>window.__FREEWAI_TOKEN__=${JSON.stringify(FW.token)};window.__APP_ID__=${JSON.stringify(currentId || "local")};<\/script>`;
+    if (html.includes("<head")) return html.replace("<head>", "<head>" + script, 1);
+    return script + html;
+  }
   function render(html) {
     currentHtml = html;
     placeholder.style.display = "none";
-    preview.srcdoc = html;
+    preview.srcdoc = withRuntime(html);
     editor.value = html;
     statusEl.textContent = "App ready — refine it below";
   }

@@ -115,3 +115,17 @@ CREATE TABLE IF NOT EXISTS builder_apps (
 );
 CREATE INDEX IF NOT EXISTS idx_builder_apps_user ON builder_apps(user_id);
 CREATE INDEX IF NOT EXISTS idx_builder_apps_share ON builder_apps(share_id);
+
+-- Key/value store for generated apps (real persistence through the gateway,
+-- not just browser localStorage). Scoped per app so each shared app keeps its
+-- own state. k0/k1/k2 let apps use a small composite key (e.g. userId + slot).
+CREATE TABLE IF NOT EXISTS builder_app_data (
+    app_id  TEXT NOT NULL,
+    k0      TEXT NOT NULL DEFAULT '',
+    k1      TEXT NOT NULL DEFAULT '',
+    k2      TEXT NOT NULL DEFAULT '',
+    value   TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (app_id, k0, k1, k2)
+);
+CREATE INDEX IF NOT EXISTS idx_builder_data_app ON builder_app_data(app_id);
