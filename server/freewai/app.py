@@ -7,6 +7,7 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -14,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import accounts, db, health, usage
+from . import accounts, apps, db, health, usage
 from .auth import (
     Principal,
     authenticate_request,
@@ -650,6 +651,99 @@ async def api_builder_refine(
         raise HTTPException(400, error_response(str(exc)))
     except RuntimeError as exc:
         raise HTTPException(502, error_response(str(exc), "upstream_error"))
+
+
+# ==========================================================================
+# Builder apps — "My Apps" workspace + instant free deploy/share
+# ==========================================================================
+class AppMeta(BaseModel):
+    title: str = "Untitled app"
+    app_type: str = "web"  # 'web' | 'ai-agent'
+
+
+class AppBody(AppMeta):
+    html: str = ""
+    app_id: str | None = None  # set to update an existing app
+
+
+@app.get("/api/builder/apps")
+async def api_builder_apps(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    return {"apps": apps.list_apps(user["id"])}
+
+
+@app.get("/api/builder/apps/{app_id}")
+async def api_builder_apps_get(
+    app_id: str, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    app = apps.get_app(app_id, user["id"])
+    if not app:
+        raise HTTPException(404, error_response("App not found."))
+    return app
+
+
+@app.post("/api/builder/apps")
+async def api_builder_apps_create(
+    body: AppBody, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    try:
+        return apps.save_app(
+            user["id"], body.title, body.html, body.app_type, body.app_id
+        )
+    except KeyError:
+        raise HTTPException(404, error_response("App not found."))
+
+
+@app.patch("/api/builder/apps/{app_id}")
+async def api_builder_apps_patch(
+    app_id: str, body: AppMeta, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    updated = apps.rename_app(app_id, user["id"], body.title)
+    if not updated:
+        raise HTTPException(404, error_response("App not found."))
+    return updated
+
+
+@app.post("/api/builder/apps/{app_id}/share")
+async def api_builder_apps_share(
+    app_id: str, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    updated = apps.set_shared(app_id, user["id"], True)
+    if not updated:
+        raise HTTPException(404, error_response("App not found."))
+    return {"share_id": updated["share_id"]}
+
+
+@app.post("/api/builder/apps/{app_id}/unshare")
+async def api_builder_apps_unshare(
+    app_id: str, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    updated = apps.set_shared(app_id, user["id"], False)
+    if not updated:
+        raise HTTPException(404, error_response("App not found."))
+    return {"share_id": None}
+
+
+@app.delete("/api/builder/apps/{app_id}")
+async def api_builder_apps_delete(
+    app_id: str, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    if not apps.delete_app(app_id, user["id"]):
+        raise HTTPException(404, error_response("App not found."))
+    return {"ok": True}
+
+
+# Public, unauthenticated view of a shared app (Base44-style instant deploy).
+@app.get("/apps/{share_id}", include_in_schema=False)
+async def shared_app(share_id: str) -> FileResponse:
+    app = apps.get_public_app(share_id)
+    if not app:
+        raise HTTPException(404, error_response("Shared app not found."))
+    # Serve the user's HTML from a temp file so we never trust it as a route.
+    import tempfile
+
+    path = Path(tempfile.gettempdir()) / f"freewai_app_{share_id}.html"
+    path.write_text(app["html"], encoding="utf-8")
+    return FileResponse(path, media_type="text/html")
 
 
 # ==========================================================================

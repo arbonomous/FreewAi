@@ -151,6 +151,34 @@ Optional non-standard fields. OpenAI clients ignore them; FreewAI honours them.
 | `X-FreewAI-Key-Source` | `byok` if your own key was used, else `shared` |
 | `X-FreewAI-Quota-Remaining` | Requests left in your daily quota |
 
+## Builder — build apps by chatting (Base44-style)
+
+FreewAI ships an in-dashboard app builder at **`/builder`**. Describe an app in
+plain language and a **free FreewAI model** generates a complete, self-contained
+HTML file, shown live in a preview pane. Keep refining in plain language
+("make the button green", "add a counter") — the current code is sent back and
+the model patches it.
+
+Features (copied from the Base44 experience, adapted to run free):
+
+- **Builder chat** — describe or refine the app; powered by the gateway's own
+  free-tier routing (`model=auto`), so it costs nothing.
+- **Live preview** — renders instantly in a sandboxed `<iframe>`.
+- **Code editor** — toggle to view/edit the generated HTML directly; edits
+  re-render live.
+- **Templates** — one-click starters (tip calculator, Pomodoro, to-do, notes,
+  converter, quiz, weather UI, chatbot UI).
+- **My Apps** — every app is saved to your account (`/api/builder/apps`).
+- **Instant deploy/share** — share an app to get a public, unauthenticated URL
+  at `/apps/<share_id>` (Base44-style hosting, on the free tier).
+- **AI-agent mode** — pick "AI agent" to generate apps pre-wired to call the
+  FreewAI API, so they chat with a free model out of the box.
+
+> Free-tier note: generated apps are client-only (no backend/database/auth
+> server, which Base44 provides via paid infrastructure). Apps can still use
+> `localStorage` and call the FreewAI API from the browser. This keeps the
+> zero-cost guarantee intact.
+
 ---
 
 ## Architecture

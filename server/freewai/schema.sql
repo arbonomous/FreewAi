@@ -101,3 +101,17 @@ CREATE TABLE IF NOT EXISTS operator_keys (
     added_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_opkeys_provider ON operator_keys(provider, disabled);
+
+-- Builder (Base44-style) apps created by users, persisted per account.
+CREATE TABLE IF NOT EXISTS builder_apps (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL DEFAULT 'Untitled app',
+    app_type     TEXT NOT NULL DEFAULT 'web',   -- 'web' | 'ai-agent'
+    html         TEXT NOT NULL,
+    share_id     TEXT,                           -- non-null => publicly viewable at /apps/<share_id>
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_builder_apps_user ON builder_apps(user_id);
+CREATE INDEX IF NOT EXISTS idx_builder_apps_share ON builder_apps(share_id);

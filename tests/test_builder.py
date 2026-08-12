@@ -77,3 +77,65 @@ async def test_refine_returns_updated_html(monkeypatch):
 async def test_refine_requires_current_html(monkeypatch):
     with pytest.raises(ValueError):
         await refine("", "change the color")
+
+
+# --------------------------------------------------------------------------
+# App persistence ("My Apps" workspace + share)
+# --------------------------------------------------------------------------
+def _make_user(uid: str):
+    from freewai import db
+
+    db.execute(
+        "INSERT OR IGNORE INTO users (id, email, created_at) VALUES (?, ?, ?)",
+        (uid, f"{uid}@test.dev", 1),
+    )
+
+
+def test_app_save_list_get_share_delete():
+    from freewai import apps
+
+    uid = "test_user_apps"
+    _make_user(uid)
+    created = apps.save_app(uid, "Todo App", "<!DOCTYPE html><html></html>", "web")
+    assert created["id"].startswith("app_")
+    assert created["share_id"] is None
+
+    # list + get
+    assert any(a["id"] == created["id"] for a in apps.list_apps(uid))
+    assert apps.get_app(created["id"], uid)["title"] == "Todo App"
+
+    # update
+    apps.save_app(uid, "Todo App v2", "<!DOCTYPE html><html>v2</html>", "web", created["id"])
+    assert apps.get_app(created["id"], uid)["html"] == "<!DOCTYPE html><html>v2</html>"
+
+    # share -> public lookup
+    shared = apps.set_shared(created["id"], uid, True)
+    assert shared["share_id"]
+    pub = apps.get_public_app(shared["share_id"])
+    assert pub and pub["id"] == created["id"]
+
+    # unshare -> no longer public
+    apps.set_shared(created["id"], uid, False)
+    assert apps.get_public_app(shared["share_id"]) is None
+
+    # delete
+    assert apps.delete_app(created["id"], uid) is True
+    assert apps.get_app(created["id"], uid) is None
+
+
+def test_app_isolation_between_users():
+    from freewai import apps
+
+    _make_user("userA"); _make_user("userB")
+    a = apps.save_app("userA", "A's app", "<html></html>", "web")
+    assert apps.get_app(a["id"], "userB") is None  # other user can't see it
+
+
+def test_app_type_ai_agent_supported():
+    from freewai import apps
+
+    _make_user("u_ai")
+    a = apps.save_app("u_ai", "My Agent", "<html></html>", "ai-agent")
+    assert a["app_type"] == "ai-agent"
+    apps.delete_app(a["id"], "u_ai")
+
