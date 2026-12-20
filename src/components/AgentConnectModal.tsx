@@ -22,7 +22,7 @@ interface AgentConnectModalProps {
 type AgentTab = 'mcp' | 'prompt' | 'skill' | 'api';
 type McpClient = 'cursor' | 'claude-code' | 'gemini-cli' | 'claude-desktop';
 
-const BASE_URL = 'https://freewai.cloud.run';
+const BASE_URL = window.location.origin;
 const MCP_URL = `${BASE_URL}/mcp`;
 
 const MCP_SNIPPETS: Record<McpClient, { label: string; filename: string; code: string }> = {
@@ -254,11 +254,11 @@ export function AgentConnectModal({
 
         {/* MCP URL Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#0A0A0B] px-5 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
+          <div className="flex w-full min-w-0 items-start gap-2 sm:w-auto sm:items-center">
+            <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
               MCP URL
             </span>
-            <code className="truncate font-mono text-xs text-[#10B981]">
+            <code className="min-w-0 break-all font-mono text-xs leading-relaxed text-[#10B981]">
               {MCP_URL}
             </code>
           </div>

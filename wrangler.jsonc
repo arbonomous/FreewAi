@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "freewai",
+  "main": "src/cloudflare-worker.mjs",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/index.html", "/mcp", "/mcp/*", "/api/*", "/.well-known/*", "/docs", "/docs/*", "/developers", "/developers/*", "/llms.txt", "/llms-full.txt", "/SKILL.md", "/openapi.json"]
+  },
+  "ratelimits": [{ "name": "PUBLIC_API_LIMIT", "namespace_id": "64360721", "simple": {"limit": 120, "period": 60} }]
+}

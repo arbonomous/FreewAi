@@ -19,7 +19,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.join(__dirname, '..', 'dist');
-const BASE_URL = 'https://freewai.cloud.run';
+const BASE_URL = new URL(process.env.FREEWAI_PUBLIC_ORIGIN || 'https://freewai.cloud.run').origin;
 
 function ensureDir(dir: string) {
   fs.mkdirSync(dir, { recursive: true });
@@ -601,7 +601,7 @@ const ogSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
   <text x="96" y="340" fill="#F4F4F5" font-family="Inter, system-ui, sans-serif" font-size="60" font-weight="700">worth using.</text>
   <text x="96" y="408" fill="#A1A1AA" font-family="Inter, system-ui, sans-serif" font-size="26">${enrichedTools.length} tools · 9 categories · Compare · Savings Calculator · MCP Server</text>
   <line x1="96" y1="472" x2="1104" y2="472" stroke="#1F1F23" stroke-width="1.5"/>
-  <text x="96" y="528" fill="#10B981" font-family="monospace" font-size="24">https://freewai.cloud.run/mcp</text>
+  <text x="96" y="528" fill="#10B981" font-family="monospace" font-size="24">${BASE_URL}/mcp</text>
   <text x="1104" y="528" text-anchor="end" fill="#71717A" font-family="monospace" font-size="22">Zero-auth · Read-only</text>
 </svg>
 `;
@@ -662,7 +662,7 @@ curl "${BASE_URL}/api/v1/tools/google-ai-studio" -H "Accept: text/markdown"</pre
 
       <h2>3. Rate Limits, Versioning &amp; Deprecation Policy</h2>
       <ul>
-        <li><strong>Rate limit:</strong> 120 requests per IP per 60 seconds. Every API/MCP response returns RFC <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, and <code>RateLimit-Reset</code> headers (plus <code>Retry-After</code> on HTTP <code>429</code>).</li>
+        <li><strong>Rate limit:</strong> 120 requests per IP per 60 seconds. API/MCP requests return <code>RateLimit-Limit</code> and <code>RateLimit-Reset</code>; <code>RateLimit-Remaining</code> is included when available headers (plus <code>Retry-After</code> on HTTP <code>429</code>).</li>
         <li><strong>Errors:</strong> RFC 9457 <code>application/problem+json</code> with stable <code>code</code> and <code>resolution</code> fields.</li>
         <li><strong>Versioning &amp; Sunset:</strong> All routes are path-versioned under <code>/api/v1/</code>. Breaking changes move to <code>/api/v2/</code> with at least 90 days notice signaled via HTTP <code>Deprecation</code> and <code>Sunset</code> headers.</li>
       </ul>
@@ -742,3 +742,6 @@ if (fs.existsSync(indexHtmlPath)) {
 console.log(
   `[export-catalog] Generated catalog.json (${enrichedTools.length} tools), llms.txt, llms-full.txt, SKILL.md, openapi.json, og-image.svg, docs/, developers/, .well-known/mcp.json, .well-known/mcp/server-card.json, .well-known/api-catalog, robots.txt, sitemap.xml, and semantic index.html fallback.`
 );
+
+ensureDir(path.join(distDir, "..", ".freewai-generated"));
+fs.writeFileSync(path.join(distDir, "..", ".freewai-generated", "artifacts.mjs"), `export default ${JSON.stringify({baseUrl: BASE_URL, catalog, llmsTxt, skillMd})};\n`, "utf8");

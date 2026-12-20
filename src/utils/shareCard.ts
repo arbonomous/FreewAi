@@ -116,7 +116,7 @@ function drawCardShell(ctx: CanvasRenderingContext2D, badgeLabel: string) {
 
   ctx.font = '500 17px "JetBrains Mono", ui-monospace, monospace';
   ctx.fillStyle = '#71717A';
-  ctx.fillText('freewai.cloud.run', 64, CARD_H - 50);
+  ctx.fillText(window.location.host, 64, CARD_H - 50);
 
   ctx.font = '500 16px Inter, system-ui, -apple-system, sans-serif';
   ctx.fillStyle = '#A1A1AA';
