@@ -1,4 +1,4 @@
-import { Compass, Layers, PiggyBank, Plus } from 'lucide-react';
+import { Compass, Layers, PiggyBank, Plus, Terminal } from 'lucide-react';
 
 export type ActiveView = 'directory' | 'stack' | 'savings';
 
@@ -8,6 +8,7 @@ interface NavbarProps {
   totalTools: number;
   annualSavings: number;
   onOpenSubmit: () => void;
+  onOpenAgents: () => void;
 }
 
 export function Navbar({
@@ -16,6 +17,7 @@ export function Navbar({
   totalTools,
   annualSavings,
   onOpenSubmit,
+  onOpenAgents,
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#1F1F23] bg-[#0A0A0B]/95 backdrop-blur-md">
@@ -60,15 +62,27 @@ export function Navbar({
         </button>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 lg:order-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 lg:order-3">
+          <button
+            id="open-agent-modal-btn"
+            type="button"
+            onClick={onOpenAgents}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F1F23] bg-[#161619] px-2.5 py-1.5 text-xs font-medium text-[#D4D4D8] transition-colors hover:border-[#2E2E35] hover:text-white sm:px-3 sm:py-2 sm:text-sm"
+          >
+            <Terminal className="h-3.5 w-3.5 text-[#10B981]" />
+            <span className="hidden sm:inline">For Agents</span>
+            <span className="sm:hidden">Agents</span>
+          </button>
+
           <button
             id="open-submit-modal-btn"
             type="button"
             onClick={onOpenSubmit}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-[#052E16] transition-colors hover:bg-[#34D399] sm:px-3.5 sm:py-2 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] px-2.5 py-1.5 text-xs font-semibold text-[#052E16] transition-colors hover:bg-[#34D399] sm:px-3.5 sm:py-2 sm:text-sm"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>Submit Tool</span>
+            <span className="hidden sm:inline">Submit Tool</span>
+            <span className="sm:hidden">Submit</span>
           </button>
         </div>
 

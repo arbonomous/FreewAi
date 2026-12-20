@@ -41,6 +41,7 @@ import { SavingsCalculator } from './components/SavingsCalculator';
 import { CompareBar } from './components/CompareBar';
 import { CompareModal } from './components/CompareModal';
 import { SubmitModal } from './components/SubmitModal';
+import { AgentConnectModal } from './components/AgentConnectModal';
 
 function buildDefaultSavingsMap(): Record<string, SavingsSelectionEntry> {
   const map: Record<string, SavingsSelectionEntry> = {};
@@ -97,6 +98,7 @@ export default function App() {
     () => initialUrl.tool || null
   );
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
+  const [isAgentModalOpen, setIsAgentModalOpen] = useState(false);
 
   // Side-by-side comparison state
   const [compareIds, setCompareIds] = useState<string[]>(
@@ -549,6 +551,7 @@ export default function App() {
         totalTools={allTools.length}
         annualSavings={annualSavings}
         onOpenSubmit={() => setIsSubmitOpen(true)}
+        onOpenAgents={() => setIsAgentModalOpen(true)}
       />
 
       <main
@@ -682,17 +685,53 @@ export default function App() {
 
       {/* Compact Footer */}
       <footer className="mt-12 border-t border-[#1F1F23] py-6">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 text-xs text-[#71717A] sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 text-xs text-[#71717A] sm:flex-row sm:items-center sm:px-6">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-[#A1A1AA]">FreewAi</span>
             <span>·</span>
             <span>
-              Free tiers checked manually. Limits &amp; terms can change without
-              notice.
+              {allTools.length} tools indexed · $0/mo only. Limits can change
+              without notice.
             </span>
           </div>
-          <div className="font-mono text-[11px] tabular-nums">
-            {allTools.length} tools indexed · $0/mo only
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <button
+              type="button"
+              onClick={() => setIsAgentModalOpen(true)}
+              className="text-[#34D399] transition-colors hover:text-[#6EE7B7]"
+            >
+              For Agents
+            </button>
+            <a
+              href="/docs"
+              className="transition-colors hover:text-[#F4F4F5]"
+            >
+              /docs
+            </a>
+            <a
+              href="/mcp"
+              className="transition-colors hover:text-[#F4F4F5]"
+            >
+              /mcp
+            </a>
+            <a
+              href="/llms.txt"
+              className="transition-colors hover:text-[#F4F4F5]"
+            >
+              /llms.txt
+            </a>
+            <a
+              href="/SKILL.md"
+              className="transition-colors hover:text-[#F4F4F5]"
+            >
+              /SKILL.md
+            </a>
+            <a
+              href="/openapi.json"
+              className="transition-colors hover:text-[#F4F4F5]"
+            >
+              /openapi.json
+            </a>
           </div>
         </div>
       </footer>
@@ -739,6 +778,13 @@ export default function App() {
         isOpen={isSubmitOpen}
         onClose={() => setIsSubmitOpen(false)}
         onSubmit={handleAddTool}
+      />
+
+      {/* Plug & Play for Agents Modal */}
+      <AgentConnectModal
+        isOpen={isAgentModalOpen}
+        onClose={() => setIsAgentModalOpen(false)}
+        onNotify={notify}
       />
 
       {/* Toast Notification */}

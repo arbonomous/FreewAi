@@ -8,19 +8,25 @@
       name="description"
       content="Discover every $0/month free AI tool worth using across chat, UI design, image generation, video, audio, 3D, writing, slides, and coding — compare specs side-by-side and calculate how much paid AI spend you can cut."
     />
+    <meta name="is-agentic-site-type" content="app" />
+    <link rel="canonical" href="https://freewai.cloud.run/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="FreewAi — Every $0/mo AI Tool Worth Using" />
     <meta
       property="og:description"
-      content="54+ verified free AI tools across design, video, audio, 3D, writing, and coding. Compare side-by-side, build $0 toolkits, and see how much you save by ditching paid subscriptions."
+      content="54+ verified free AI tools across design, video, audio, 3D, writing, and coding. Compare side-by-side, build $0 toolkits, calculate savings, or connect via MCP."
     />
-    <meta property="og:url" content="https://freewai.cloud.run" />
+    <meta property="og:url" content="https://freewai.cloud.run/" />
+    <meta property="og:image" content="https://freewai.cloud.run/og-image.svg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="FreewAi — $0/mo Free AI Directory &amp; Savings Calculator" />
+    <meta name="twitter:image" content="https://freewai.cloud.run/og-image.svg" />
+    <meta name="twitter:title" content="FreewAi — $0/mo Free AI Directory &amp; Agent MCP Server" />
     <meta
       name="twitter:description"
-      content="Honest free limits, watermark &amp; commercial-use flags, side-by-side comparisons, and $0/mo toolkit blueprints."
+      content="Honest free limits, watermark &amp; commercial-use flags, side-by-side comparisons, $0 toolkits, and zero-auth MCP/API endpoints."
     />
+    <link rel="alternate" type="text/markdown" href="https://freewai.cloud.run/llms.txt" title="LLMs Index" />
+    <link rel="alternate" type="application/openapi+json" href="https://freewai.cloud.run/openapi.json" title="OpenAPI 3.1 Spec" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -32,6 +38,39 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "FreewAi",
+            "url": "https://freewai.cloud.run/",
+            "description": "Universal $0/mo directory of free AI tools, inference APIs, creative studios, zero-dollar toolkits, and a paid-subscription savings calculator with a public zero-auth MCP server and REST API.",
+            "keywords": ["free AI tools", "$0 AI APIs", "free Midjourney alternatives", "AI toolkit builder", "MCP server"],
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://freewai.cloud.run/?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "FreewAi",
+            "url": "https://freewai.cloud.run/",
+            "description": "Interactive $0/month free AI tools directory, side-by-side spec comparator, zero-dollar toolkit builder, paid-subscription savings calculator, and remote MCP server.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Web",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-[#0A0A0B] text-[#F4F4F5] font-sans antialiased">
     <div id="root"></div>
