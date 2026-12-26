@@ -311,7 +311,7 @@ const openApi = {
           { name: 'constraint', in: 'query', schema: { type: 'string' }, description: 'Comma-separated constraint badges' },
           { name: 'replaces', in: 'query', schema: { type: 'string' }, description: 'Paid tool name to find free swaps for (e.g. Midjourney)' },
           { name: 'audience', in: 'query', schema: { type: 'string', enum: ['general', 'creator', 'developer'] } },
-          { name: 'sort', in: 'query', schema: { type: 'string', enum: ['popular', 'verified', 'quota'], default: 'popular' } },
+          { name: 'sort', in: 'query', description: 'The legacy popular value sorts by name (A–Z); no popularity data is collected.', schema: { type: 'string', enum: ['popular', 'verified', 'quota'], default: 'popular' } },
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 54 } },
         ],
         responses: {
@@ -688,7 +688,7 @@ const indexHtmlPath = path.join(distDir, 'index.html');
 if (fs.existsSync(indexHtmlPath)) {
   const html = fs.readFileSync(indexHtmlPath, 'utf8');
   const topTools = [...enrichedTools]
-    .sort((a, b) => b.popularityScore - a.popularityScore)
+    .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 12);
 
   const fallbackHtml = `<div id="root"><main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Inter,system-ui,sans-serif;color:#F4F4F5;background:#0A0A0B">
@@ -718,7 +718,7 @@ if (fs.existsSync(indexHtmlPath)) {
         </ul>
       </section>
       <section>
-        <h2 style="font-size:18px;margin:0 0 10px">Popular Free AI Tools</h2>
+        <h2 style="font-size:18px;margin:0 0 10px">Free AI Tools (A–Z)</h2>
         <ul>
           ${topTools
             .map(

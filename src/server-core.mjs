@@ -172,9 +172,9 @@ function queryTools({
   const sorted = [...filtered].sort((a, b) => {
     if (sort === 'verified') return b.lastVerified.localeCompare(a.lastVerified);
     if (sort === 'quota') {
-      return b.quotaScore - a.quotaScore || b.popularityScore - a.popularityScore;
+      return b.quotaScore - a.quotaScore || a.name.localeCompare(b.name);
     }
-    return b.popularityScore - a.popularityScore || b.stillFreeVotes - a.stillFreeVotes;
+    return a.name.localeCompare(b.name);
   });
 
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 54));
@@ -253,7 +253,7 @@ function compareTools(ids) {
     creditCard: found.map((t) => ({ id: t.id, name: t.name, cardRequired: t.catchType === 'Card Required' })),
     replaces: found.map((t) => ({ id: t.id, name: t.name, value: t.freeAlternativeTo })),
     tipOrQuickStart: found.map((t) => ({ id: t.id, name: t.name, value: t.exportAndRights?.bestTip || t.quickStartSnippet || null })),
-    verified: found.map((t) => ({ id: t.id, name: t.name, lastVerified: t.lastVerified, stillFreeVotes: t.stillFreeVotes })),
+    verified: found.map((t) => ({ id: t.id, name: t.name, lastVerified: t.lastVerified })),
   };
 
   const shareUrl = `${BASE_URL}/?compare=${uniqueIds.map(encodeURIComponent).join(',')}`;
@@ -483,7 +483,7 @@ const MCP_TOOLS = [
           },
         },
         audience: { type: 'string', enum: ['general', 'creator', 'developer'] },
-        sort: { type: 'string', enum: ['popular', 'verified', 'quota'] },
+        sort: { type: 'string', enum: ['popular', 'verified', 'quota'], description: 'The legacy popular value sorts by name (A–Z); no popularity data is collected.' },
         limit: { type: 'integer', minimum: 1, maximum: 54 },
       },
     },

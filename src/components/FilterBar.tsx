@@ -115,7 +115,7 @@ export function FilterBar({
               aria-label="Sort tools"
               className="w-full appearance-none rounded-lg border border-[#1F1F23] bg-[#0A0A0B] py-2 pl-8 pr-8 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-[#2E2E35] focus:border-[#10B981] focus:outline-none sm:text-sm"
             >
-              <option value="popular">Most Popular</option>
+              <option value="popular">Name (A–Z)</option>
               <option value="verified">Recently Verified</option>
               <option value="quota">Most Generous Quota</option>
             </select>

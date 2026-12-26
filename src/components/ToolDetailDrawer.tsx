@@ -102,7 +102,6 @@ export function ToolDetailDrawer({
     }
   };
 
-  const voteCount = tool.stillFreeVotes + (voteState === 'still_free' ? 1 : 0);
   const directToolShareUrl = buildAbsoluteShareUrl(
     `?tool=${encodeURIComponent(tool.id)}`
   );
@@ -559,7 +558,6 @@ export function ToolDetailDrawer({
               >
                 <ThumbsUp className="h-3.5 w-3.5" />
                 <span>Still Free?</span>
-                <span className="font-mono tabular-nums">{voteCount}</span>
               </button>
               <button
                 id="vote-flag-change-btn"
@@ -580,12 +578,12 @@ export function ToolDetailDrawer({
 
           {voteState === 'flagged' && (
             <p className="mt-2 font-mono text-[11px] text-amber-400">
-              Flagged locally in this browser — marked for limit re-verification.
+              Flag saved in this browser only.
             </p>
           )}
           {voteState === 'still_free' && (
             <p className="mt-2 font-mono text-[11px] text-[#34D399]">
-              Upvoted freshness — saved locally as verified still free.
+              Marked as still free in this browser only.
             </p>
           )}
         </div>

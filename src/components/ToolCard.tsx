@@ -6,7 +6,6 @@ import {
   Flag,
   Scale,
   ShieldCheck,
-  ThumbsUp,
 } from 'lucide-react';
 import { formatVerifiedDate, type CatchType, type FreeTool } from '../data/tools';
 import type { VoteState } from '../utils/storage';
@@ -51,9 +50,6 @@ export function ToolCard({
   onToggleCompare,
   onSelect,
 }: ToolCardProps) {
-  const displayVotes =
-    tool.stillFreeVotes + (voteState === 'still_free' ? 1 : 0);
-
   return (
     <article
       id={`tool-card-${tool.id}`}
@@ -131,7 +127,7 @@ export function ToolCard({
         )}
       </div>
 
-      {/* Footer: Catch + Compare toggle + Verified Date + Votes */}
+      {/* Footer: Catch + Compare toggle + Verified Date */}
       <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] pt-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <span
@@ -177,14 +173,6 @@ export function ToolCard({
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-[#71717A]">
-          <span
-            className={`inline-flex items-center gap-1 ${
-              voteState === 'still_free' ? 'text-[#34D399]' : ''
-            }`}
-          >
-            <ThumbsUp className="h-3 w-3" />
-            {displayVotes}
-          </span>
           <span className="inline-flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3 text-[#71717A]" />
             {formatVerifiedDate(tool.lastVerified)}

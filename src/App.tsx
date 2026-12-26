@@ -337,13 +337,11 @@ export default function App() {
         return b.lastVerified.localeCompare(a.lastVerified);
       }
       if (sortBy === 'quota') {
-        return b.quotaScore - a.quotaScore || b.popularityScore - a.popularityScore;
+        return b.quotaScore - a.quotaScore || a.name.localeCompare(b.name);
       }
-      const aVotes = a.stillFreeVotes + (votes[a.id] === 'still_free' ? 1 : 0);
-      const bVotes = b.stillFreeVotes + (votes[b.id] === 'still_free' ? 1 : 0);
-      return b.popularityScore - a.popularityScore || bVotes - aVotes;
+      return a.name.localeCompare(b.name);
     });
-  }, [allTools, searchQuery, selectedCategory, selectedConstraints, sortBy, votes]);
+  }, [allTools, searchQuery, selectedCategory, selectedConstraints, sortBy]);
 
   const handleToggleConstraint = (constraint: ConstraintBadge) => {
     setSelectedConstraints((prev) =>
@@ -404,7 +402,7 @@ export default function App() {
   const handleAutoPickRival = (baseTool: FreeTool) => {
     const rival = allTools
       .filter((t) => t.id !== baseTool.id && t.category === baseTool.category)
-      .sort((a, b) => b.popularityScore - a.popularityScore)[0];
+      .sort((a, b) => a.name.localeCompare(b.name))[0];
     if (rival) {
       setCompareIds([baseTool.id, rival.id]);
       setIsCompareOpen(true);
@@ -422,7 +420,7 @@ export default function App() {
         notify(
           nextVote === 'still_free'
             ? 'Marked as still free (saved locally).'
-            : 'Flagged for limit change review (saved locally).'
+            : 'Limit change flag saved in this browser.'
         );
       }
       saveVotes(updated);
@@ -750,7 +748,6 @@ export default function App() {
         isOpen={isCompareOpen}
         compareTools={compareTools}
         allTools={allTools}
-        votes={votes}
         shareUrl={compareShareUrl}
         onClose={() => setIsCompareOpen(false)}
         onRemoveTool={handleRemoveCompare}

@@ -5,18 +5,16 @@ import {
   Link2,
   Plus,
   Scale,
-  ThumbsUp,
   X,
 } from 'lucide-react';
 import { formatVerifiedDate, type FreeTool } from '../data/tools';
-import { copyToClipboard, type VoteState } from '../utils/storage';
+import { copyToClipboard } from '../utils/storage';
 import { CatchIcon, getCatchBadgeClasses } from './ToolCard';
 
 interface CompareModalProps {
   isOpen: boolean;
   compareTools: FreeTool[];
   allTools: FreeTool[];
-  votes: Record<string, VoteState>;
   shareUrl: string;
   onClose: () => void;
   onRemoveTool: (toolId: string) => void;
@@ -29,7 +27,6 @@ export function CompareModal({
   isOpen,
   compareTools,
   allTools,
-  votes,
   shareUrl,
   onClose,
   onRemoveTool,
@@ -381,18 +378,12 @@ export function CompareModal({
                     Verified
                   </td>
                   {compareTools.map((tool) => {
-                    const voteCount =
-                      tool.stillFreeVotes + (votes[tool.id] === 'still_free' ? 1 : 0);
                     return (
                       <td
                         key={tool.id}
                         className="px-4 py-3.5 align-top font-mono text-[11px] tabular-nums text-[#A1A1AA]"
                       >
                         <div>{formatVerifiedDate(tool.lastVerified)}</div>
-                        <div className="mt-1 inline-flex items-center gap-1 text-[#71717A]">
-                          <ThumbsUp className="h-3 w-3" />
-                          <span>{voteCount} still free</span>
-                        </div>
                       </td>
                     );
                   })}

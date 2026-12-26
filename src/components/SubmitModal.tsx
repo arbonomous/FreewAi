@@ -241,9 +241,7 @@ export function SubmitModal({ isOpen, onClose, onSubmit }: SubmitModalProps) {
         ...(openSourceLocal ? ['open-source', 'local'] : []),
       ],
       lastVerified: todayIso,
-      popularityScore: 72,
       quotaScore: 76,
-      stillFreeVotes: 1,
       toolkitRoles: inferToolkitRoles(category),
       isUserSubmitted: true,
     };
